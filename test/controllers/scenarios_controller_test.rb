@@ -1,0 +1,118 @@
+require "test_helper"
+
+class ScenariosControllerTest < ActionDispatch::IntegrationTest
+  setup do
+    @user = users(:family_admin)
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => true))
+    sign_in @user
+    @scenario = scenarios(:freelance)
+    ensure_tailwind_build
+  end
+
+  test "redirects users without preview access" do
+    @user.update!(preferences: (@user.preferences || {}).merge("preview_features_enabled" => false))
+
+    get scenarios_url
+
+    assert_redirected_to root_path
+    assert_match(/preview/i, flash[:alert])
+  end
+
+  test "index lists scenarios" do
+    get scenarios_url
+
+    assert_response :success
+    assert_match "Ask for a raise", response.body
+  end
+
+  test "show renders every tab" do
+    ScenariosController::TABS.each do |tab|
+      get scenario_url(@scenario, tab: tab)
+      assert_response :success
+    end
+  end
+
+  test "flags a change whose account is gone on the detail page and builder" do
+    @scenario.update!(levers: @scenario.levers + [ { "id" => "gone", "kind" => "sell", "account_id" => SecureRandom.uuid, "amount" => 1_000, "start" => 1.month.from_now.strftime("%Y-%m") } ])
+
+    get scenario_url(@scenario)
+    assert_response :success
+    assert_match I18n.t("scenarios.show.changes.left_out"), response.body
+
+    get edit_scenario_url(@scenario)
+    assert_response :success
+    assert_match I18n.t("scenarios.lever_fields.missing.sell"), response.body
+  end
+
+  test "create starts an empty scenario and opens the builder" do
+    assert_difference -> { Scenario.count }, 1 do
+      post scenarios_url
+    end
+
+    scenario = Scenario.order(:created_at).last
+    assert_empty scenario.levers
+    assert_redirected_to edit_scenario_url(scenario, goal_id: scenario_goal_id)
+  end
+
+  test "edit renders the builder" do
+    get edit_scenario_url(@scenario)
+
+    assert_response :success
+  end
+
+  test "update edits levers, adds and removes them" do
+    patch scenario_url(@scenario), params: { scenario: { name: "Side gig", levers: { "lv1" => { amount: "750" } } }, add_lever: "return" }
+
+    @scenario.reload
+    assert_equal "Side gig", @scenario.name
+    assert_equal [ 750, nil ], @scenario.lever_objects.map { |lever| lever.kind == "extra" ? lever.amount : nil }
+    assert_equal %w[extra return], @scenario.lever_objects.map(&:kind)
+
+    patch scenario_url(@scenario), params: { remove_lever: "lv1", done: "1" }
+
+    assert_redirected_to scenario_url(@scenario, goal_id: scenario_goal_id)
+    assert_equal %w[return], @scenario.reload.lever_objects.map(&:kind)
+  end
+
+  test "update re-renders the builder for an invalid lever" do
+    patch scenario_url(@scenario), params: { scenario: { levers: { "lv1" => { amount: "-5" } } } }
+
+    assert_response :unprocessable_entity
+    assert_equal 500, @scenario.reload.lever_objects.first.amount
+  end
+
+  test "destroy removes the scenario" do
+    assert_difference -> { Scenario.count }, -1 do
+      delete scenario_url(@scenario)
+    end
+  end
+
+  test "compare needs two scenarios" do
+    get compare_scenarios_url(ids: [ @scenario.id ])
+    assert_redirected_to scenarios_url(goal_id: scenario_goal_id)
+
+    get compare_scenarios_url(ids: [ @scenario.id, scenarios(:raise).id ])
+    assert_response :success
+  end
+
+  test "merge creates a combined scenario" do
+    assert_difference -> { Scenario.count }, 1 do
+      post merge_scenarios_url(ids: [ @scenario.id, scenarios(:raise).id ])
+    end
+
+    assert_equal %w[extra salary], Scenario.order(:created_at).last.lever_objects.map(&:kind)
+  end
+
+  test "scenarios of another family are not found" do
+    other = Scenario.create!(family: families(:empty), color: Scenario::COLORS.first, levers: [])
+
+    get scenario_url(other)
+
+    assert_redirected_to scenarios_url
+  end
+
+  private
+    def scenario_goal_id
+      Scenario::Analysis.new(@user.family, user: @user).goal&.id
+    end
+end

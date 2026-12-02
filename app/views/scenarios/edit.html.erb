@@ -1,0 +1,116 @@
+<% baseline = @analysis.baseline %>
+<% name = scenario_name(@scenario, baseline) %>
+<%= content_for :page_title, t(".title") %>
+
+<div class="@container space-y-6 pb-6 lg:pb-12">
+  <%= render "scenarios/header", analysis: @analysis, title: t(".title"), subtitle: name,
+        back: scenario_path(@scenario, goal_id: @analysis.goal&.id) %>
+
+  <%= styled_form_with model: @scenario, url: scenario_path(@scenario, goal_id: @analysis.goal&.id), method: :patch,
+        data: { controller: "auto-submit-form", auto_submit_form_trigger_event_value: "change" } do |form| %>
+    <%# Enter in a text field submits with the first submit button; this keeps
+        that from being a colour swatch or a remove button. %>
+    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true"></button>
+
+    <div class="grid grid-cols-1 @4xl:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)] gap-6 items-start">
+      <div class="flex flex-col gap-5">
+        <% if @scenario.errors.any? %>
+          <%= render DS::Alert.new(variant: "error", message: t(".invalid")) %>
+        <% end %>
+
+        <%= render DS::Card.new(class: "gap-4") do %>
+          <%= form.text_field :name, label: t(".name"), placeholder: scenario_auto_name(@scenario, baseline), maxlength: 120,
+                data: { auto_submit_form_target: "auto" } %>
+          <% if @scenario.custom_name? %>
+            <p class="flex items-center gap-1 text-xs text-secondary -mt-2">
+              <%= t(".custom_name") %>
+              <%= button_tag t(".reset_name"), type: "submit", name: "reset_name", value: "1", class: "text-link hover:underline" %>
+            </p>
+          <% else %>
+            <p class="flex items-center gap-1.5 text-xs text-secondary -mt-2">
+              <%= icon("sparkles", size: "xs") %><%= t(".auto_name") %>
+            </p>
+          <% end %>
+
+          <div class="flex items-center gap-3">
+            <span class="text-xs text-secondary" id="scenario_color_label"><%= t(".color") %></span>
+            <div class="flex gap-2" role="group" aria-labelledby="scenario_color_label">
+              <% Scenario::COLORS.each_with_index do |color, index| %>
+                <%= button_tag "", type: "submit", name: "scenario[color]", value: color,
+                      class: class_names("w-6 h-6 rounded-full focus-ring", "ring-2 ring-offset-2 ring-offset-container ring-current" => color == @scenario.color),
+                      style: "background-color: #{color}; color: #{color}",
+                      aria: { label: t(".color_option", number: index + 1), pressed: (color == @scenario.color).to_s } %>
+              <% end %>
+            </div>
+          </div>
+        <% end %>
+
+        <% @scenario.lever_objects.each do |lever| %>
+          <%= render "scenarios/lever_fields", form: form, lever: lever, baseline: baseline %>
+        <% end %>
+
+        <section class="space-y-2.5" aria-labelledby="add_change_heading">
+          <h2 id="add_change_heading" class="text-xs font-medium text-secondary"><%= t(".add_change") %></h2>
+          <div class="grid grid-cols-1 @xl:grid-cols-2 @6xl:grid-cols-3 gap-2.5">
+            <% Scenario::Lever::KINDS.each do |kind| %>
+              <%= button_tag type: "submit", name: "add_lever", value: kind,
+                    class: "flex items-start gap-2.5 text-left rounded-xl border border-secondary p-3 hover:bg-container hover:shadow-border-xs transition-colors focus-ring" do %>
+                <%= icon(Scenario::Lever::ICONS.fetch(kind), size: "sm", class: "mt-0.5") %>
+                <span class="flex flex-col gap-0.5">
+                  <span class="text-sm font-medium text-primary"><%= t("scenarios.levers.kinds.#{kind}.title") %></span>
+                  <span class="text-xs text-secondary"><%= lever_description(kind) %></span>
+                </span>
+              <% end %>
+            <% end %>
+          </div>
+        </section>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <%= render DS::Link.new(text: t(".delete"), variant: :ghost, icon: "trash-2",
+                href: scenario_path(@scenario, goal_id: @analysis.goal&.id),
+                data: { turbo_method: :delete,
+                        turbo_confirm: CustomConfirm.new(destructive: true, high_severity: true,
+                                                         title: t("scenarios.show.confirm_delete.title"),
+                                                         body: t("scenarios.show.confirm_delete.body", name: name),
+                                                         btn_text: t("scenarios.show.confirm_delete.cta")).to_data_attribute }) %>
+          <%= render DS::Button.new(text: t(".done"), icon: "check", type: "submit", name: "done", value: "1") %>
+        </div>
+      </div>
+
+      <% if @analysis.goal %>
+        <% base = @analysis.baseline_result %>
+        <% result = @analysis.scenario_result(@scenario) %>
+        <% reference = @analysis.reference_month(@scenario) %>
+        <% surplus_change = @analysis.cashflow(@scenario, reference).surplus - baseline.monthly_surplus %>
+        <aside class="@4xl:sticky @4xl:top-4 bg-container rounded-xl shadow-border-xs p-5 flex flex-col gap-4" aria-live="polite">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-xs text-secondary"><%= t(".preview", goal: @analysis.goal.name) %></p>
+              <p class="text-lg font-medium text-primary">
+                <%= result.reach.nil? ? t("scenarios.show.headline.not_reached", years: Scenario::Projection::HORIZON_MONTHS / 12) : t("scenarios.show.headline.reach", month: month_label(result.reach, baseline)) %>
+              </p>
+            </div>
+            <%= delta_pill(@analysis.scenario_delta(@scenario)) %>
+          </div>
+          <div class="h-56 w-full"
+               data-controller="scenario-projection-chart"
+               data-scenario-projection-chart-show-area-value="false"
+               data-aria-label="<%= t("scenarios.show.chart_label", goal: @analysis.goal.name) %>"
+               data-scenario-projection-chart-data-value="<%= projection_chart_data(@analysis, projection_series(@analysis, [ [ @scenario, result ] ]), x_max: @analysis.x_max_for([ base.reach, result.reach ])).to_json %>"></div>
+          <dl class="grid grid-cols-2 gap-3 border-t border-primary pt-4">
+            <div>
+              <dt class="text-xs text-secondary"><%= t(".surplus_change") %></dt>
+              <dd class="text-sm font-medium tabular-nums privacy-sensitive <%= surplus_change.negative? ? "text-destructive" : "text-success" %>">
+                <%= surplus_change.negative? ? "−" : "+" %><%= format_money(Money.new(surplus_change.abs, baseline.currency), precision: 0) %>
+              </dd>
+            </div>
+            <div>
+              <dt class="text-xs text-secondary"><%= t(".baseline_eta") %></dt>
+              <dd class="text-sm font-medium text-primary"><%= reach_label(base.reach, baseline) %></dd>
+            </div>
+          </dl>
+        </aside>
+      <% end %>
+    </div>
+  <% end %>
+</div>

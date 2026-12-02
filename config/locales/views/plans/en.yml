@@ -22,6 +22,7 @@ en:
         one: "1 goal leaves out %{currencies} balances (no exchange rate yet)."
         other: "%{count} goals leave out %{currencies} balances (no exchange rate yet)."
       new_goal: New goal
+      scenarios: Scenarios
       active_count:
         one: 1 active
         other: "%{count} active"

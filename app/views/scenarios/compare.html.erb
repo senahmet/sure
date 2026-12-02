@@ -1,0 +1,65 @@
+<% baseline = @analysis.baseline %>
+<%= content_for :page_title, t(".title") %>
+
+<div class="@container space-y-6 pb-6 lg:pb-12">
+  <%= render "scenarios/header", analysis: @analysis, title: t(".title"),
+        subtitle: t(".subtitle", count: @scenarios.size),
+        back: scenarios_path(goal_id: @analysis.goal&.id), keep: { ids: @scenarios.map(&:id) } %>
+
+  <% if @analysis.goal.nil? %>
+    <%= render "scenarios/no_goals" %>
+  <% else %>
+    <% goal = @analysis.goal %>
+    <% base = @analysis.baseline_result %>
+    <% runs = @scenarios.map { |scenario| [ scenario, @analysis.scenario_result(scenario) ] } %>
+    <% x_max = @analysis.x_max_for([ base.reach ] + runs.map { |_, result| result.reach }) %>
+
+    <section class="bg-container rounded-xl shadow-border-xs p-5 space-y-4">
+      <div class="flex flex-wrap items-baseline justify-between gap-3">
+        <h2 class="text-sm font-medium text-primary"><%= t(".chart_title", goal: goal.name) %></h2>
+        <p class="text-xs text-secondary"><%= t("scenarios.show.notes.projection", duration: duration_label(x_max)) %></p>
+      </div>
+      <div class="h-96 w-full"
+           data-controller="scenario-projection-chart"
+           data-scenario-projection-chart-show-area-value="false"
+           data-aria-label="<%= t("scenarios.show.chart_label", goal: goal.name) %>"
+           data-scenario-projection-chart-data-value="<%= projection_chart_data(@analysis, projection_series(@analysis, runs), x_max: x_max).to_json %>"></div>
+      <%= render "scenarios/legend", items: [ { name: t("scenarios.baseline"), dashed: true } ] +
+            @scenarios.map { |scenario| { name: scenario_name(scenario, baseline), color: scenario.color } } %>
+    </section>
+
+    <% rows = @analysis.goals.map do |row_goal|
+         row_base = @analysis.baseline_result(row_goal).reach
+         { goal: row_goal, base: row_base,
+           cells: @scenarios.map { |scenario| reach = @analysis.scenario_result(scenario, row_goal).reach; [ reach, @analysis.delta(row_base, reach) ] } }
+       end %>
+    <%= render DS::Table.new(rows: rows, label: t(".table_label")) do |table| %>
+      <% table.with_column(t(".time_to_reach"), row_header: true, class: "whitespace-nowrap") do |row| %>
+        <span class="flex items-center gap-2">
+          <%= render Goals::AvatarComponent.new(goal: row[:goal], size: "sm") %>
+          <span class="font-medium text-primary"><%= row[:goal].name %></span>
+        </span>
+      <% end %>
+      <% table.with_column(t("scenarios.baseline"), class: "whitespace-nowrap") do |row| %>
+        <span class="flex flex-col">
+          <span class="text-secondary"><%= reach_label(row[:base], baseline) %></span>
+          <span class="text-xs text-subdued"><%= duration_label(row[:base]) %></span>
+        </span>
+      <% end %>
+      <% @scenarios.each_with_index do |scenario, index| %>
+        <% table.with_column(scenario_name(scenario, baseline), class: "whitespace-nowrap") do |row| %>
+          <% reach, delta = row[:cells][index] %>
+          <span class="flex flex-col">
+            <span class="text-primary"><%= reach_label(reach, baseline) %></span>
+            <span class="text-xs <%= { success: "text-success", warning: "text-warning" }.fetch(delta.tone, "text-subdued") %>"><%= delta_label(delta) %></span>
+          </span>
+        <% end %>
+      <% end %>
+    <% end %>
+
+    <div class="flex justify-end">
+      <%= render DS::Button.new(text: t(".merge"), variant: :secondary, icon: "git-merge",
+            href: merge_scenarios_path(goal_id: goal.id, ids: @scenarios.map(&:id)), method: :post) %>
+    </div>
+  <% end %>
+</div>

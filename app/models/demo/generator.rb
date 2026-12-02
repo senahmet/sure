@@ -95,6 +95,9 @@ class Demo::Generator
 
         puts "🎯 Seeding goals..."
         generate_goals!(family)
+
+        puts "🧪 Seeding scenarios..."
+        generate_scenarios!(family)
       end
 
       family.sync_later
@@ -128,6 +131,9 @@ class Demo::Generator
 
       puts "🎯 Seeding goals..."
       generate_goals!(family)
+
+      puts "🧪 Seeding scenarios..."
+      generate_scenarios!(family)
 
       # Only the demo family: every family with these wallets reads the same
       # addresses from the public explorers on each sync.
@@ -1567,6 +1573,33 @@ class Demo::Generator
       seed_matched_pledge_demo_for_wedding!(wedding_goal, currency, primary) if wedding_goal && primary
 
       puts "   ✅ Seeded #{goals.size} goals"
+    end
+
+    # A few "what if" scenarios so the Scenarios page opens with something to
+    # compare: one income lever, one raise, and a loan that pushes goals out.
+    def generate_scenarios!(family)
+      month = ->(months) { (Date.current + months.months).strftime("%Y-%m") }
+      specs = [
+        { name: nil, levers: [
+          { "kind" => "extra", "label" => "Freelance design work", "amount" => 800, "freq" => "monthly", "start" => month.(1), "end" => "" }
+        ] },
+        { name: "Ask for a raise", levers: [
+          { "kind" => "salary", "pct" => 10, "start" => month.(6) }
+        ] },
+        { name: "New car", levers: [
+          { "kind" => "loan", "label" => "Car loan", "amount" => 28_000, "down" => 4_000, "rate" => 7, "term" => 60, "start" => month.(3) }
+        ] }
+      ]
+
+      specs.each_with_index do |spec, index|
+        family.scenarios.create!(
+          name: spec[:name],
+          color: Scenario::COLORS[index],
+          levers: spec[:levers].map { |lever| lever.merge("id" => SecureRandom.hex(4)) }
+        )
+      end
+
+      puts "   ✅ Seeded #{specs.size} scenarios"
     end
 
     # Bind one matched pledge on the Wedding fund to a real recent demo

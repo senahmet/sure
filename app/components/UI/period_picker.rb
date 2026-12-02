@@ -15,6 +15,11 @@ class UI::PeriodPicker < ApplicationComponent
   #
   # NOTE: `url` must be a path without a query string; pass query state via
   # `extra_params` so the picker can compose `?period=…` cleanly.
+  # The menu trigger's look, shared with other single-select menus that sit
+  # beside a chart (the scenarios goal picker).
+  TRIGGER_CLASSES = "inline-flex items-center gap-1.5 bg-container border border-secondary font-medium rounded-lg " \
+    "pl-3 pr-2 py-2 text-sm cursor-pointer text-primary hover:bg-container-inset-hover focus:outline-hidden focus:ring-0".freeze
+
   attr_reader :selected, :selected_key, :url, :frame, :extra_params, :custom_extra_params, :placement, :options
 
   # `options` narrows the menu to [key, label] pairs, for a chart that offers

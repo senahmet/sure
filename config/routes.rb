@@ -429,6 +429,7 @@ Rails.application.routes.draw do
     resource :preferences, only: %i[show update]
     resource :budget_shares, only: :update
     resource :appearance, only: %i[show update]
+    resource :scenarios, only: %i[show update]
     resource :debug, only: :show
     resource :background_jobs, controller: "background_jobs", only: :show do
       post :cancel
@@ -523,6 +524,13 @@ Rails.application.routes.draw do
 
     resources :budget_categories, only: %i[index show update] do
       post :move, on: :collection
+    end
+  end
+
+  resources :scenarios, except: :new do
+    collection do
+      get :compare
+      post :merge
     end
   end
 

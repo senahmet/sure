@@ -1,0 +1,20 @@
+<%# locals: (analysis:, keep: {}) %>
+<%= render DS::Menu.new(variant: :button, placement: "bottom-end") do |menu| %>
+  <% menu.with_button(type: "button", class: UI::PeriodPicker::TRIGGER_CLASSES,
+       aria: { label: t("scenarios.header.goal_picker", goal: analysis.goal.name) }) do %>
+    <%= icon("target", size: "sm") %>
+    <span class="whitespace-nowrap max-w-48 truncate"><%= analysis.goal.name %></span>
+    <%= icon("chevron-down", size: "sm") %>
+  <% end %>
+
+  <% analysis.goals.each do |goal| %>
+    <% selected = goal.id == analysis.goal.id %>
+    <% menu.with_item(
+         variant: :link,
+         text: goal.name,
+         href: "#{request.path}?#{keep.merge(goal_id: goal.id).to_query}",
+         selected: selected,
+         data: { turbo_action: selected ? "replace" : "advance" }
+       ) %>
+  <% end %>
+<% end %>

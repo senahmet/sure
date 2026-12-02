@@ -64,6 +64,7 @@ class Family < ApplicationRecord
   has_many :budget_categories, through: :budgets
 
   has_many :goals, dependent: :destroy
+  has_many :scenarios, dependent: :destroy
 
   # Net inflow into every depository account linked to any primary-currency
   # goal, over the given window. Transfers between linked accounts net to zero
@@ -159,6 +160,8 @@ class Family < ApplicationRecord
   validates :personal_budgets, inclusion: { in: [ true, false ] }
   validates :household_budget_enabled, inclusion: { in: [ true, false ] }
   validates :auto_generate_transaction_names, inclusion: { in: [ true, false ] }
+  validates :scenario_cashflow_window_months, inclusion: { in: Scenario::Baseline::WINDOWS }
+  validates :scenario_baseline_annual_return, numericality: { greater_than_or_equal_to: -50, less_than_or_equal_to: 100 }
   validates :investment_contributions_as_spending, inclusion: { in: [ true, false ] }
   validates :manual_reconciliation, inclusion: { in: [ true, false ] }
   validates :categories_locked, inclusion: { in: [ true, false ] }

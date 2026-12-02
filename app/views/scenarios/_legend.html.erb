@@ -1,0 +1,15 @@
+<%# locals: (items:) %>
+<div class="flex flex-wrap items-center gap-4 px-1">
+  <% items.each do |item| %>
+    <span class="flex items-center gap-1.5 text-xs text-secondary">
+      <% if item[:token] %>
+        <span class="w-2 h-2 rounded-full <%= item[:token] %>"></span>
+      <% elsif item[:dashed] %>
+        <span class="w-4 border-t-2 border-dashed border-secondary"></span>
+      <% else %>
+        <span class="w-4 border-t-2" style="border-color: <%= item[:color] %>"></span>
+      <% end %>
+      <%= item[:name] %>
+    </span>
+  <% end %>
+</div>

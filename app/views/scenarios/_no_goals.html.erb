@@ -1,0 +1,7 @@
+<%= render DS::Card.new do %>
+  <%= render DS::EmptyState.new(icon: "target", title: t("scenarios.no_goals.title"), description: t("scenarios.no_goals.body")) do |empty| %>
+    <% empty.with_action do %>
+      <%= render DS::Link.new(text: t("scenarios.no_goals.cta"), icon: "plus", href: new_goal_path, frame: :modal) %>
+    <% end %>
+  <% end %>
+<% end %>

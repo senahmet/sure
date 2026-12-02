@@ -22,10 +22,12 @@ en:
       providers_label: Providers
       guides_label: Guides
       other_section_title: More
+      planning_section_title: Planning
       preferences_label: Preferences
       profile_label: Profile Info
       recurring_transactions_label: Recurring
       rules_label: Rules
+      scenarios_label: Scenarios
       mcp_label: MCP
       security_label: Security
       self_hosting_label: Self-Hosting

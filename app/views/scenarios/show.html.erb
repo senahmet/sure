@@ -1,0 +1,155 @@
+<% baseline = @analysis.baseline %>
+<% name = scenario_name(@scenario, baseline) %>
+<%= content_for :page_title, name %>
+
+<div class="@container space-y-6 pb-6 lg:pb-12">
+  <%= render "scenarios/header", analysis: @analysis, title: name, back: scenarios_path(goal_id: @analysis.goal&.id), keep: { tab: @tab } %>
+
+  <% if @analysis.goal.nil? %>
+    <%= render "scenarios/no_goals" %>
+  <% else %>
+    <% goal = @analysis.goal %>
+    <% base = @analysis.baseline_result %>
+    <% result = @analysis.scenario_result(@scenario) %>
+    <% delta = @analysis.scenario_delta(@scenario) %>
+    <% reference = @analysis.reference_month(@scenario) %>
+    <% flows = @analysis.cashflow(@scenario, reference) %>
+    <% base_flows = @analysis.baseline_cashflow(reference) %>
+    <% surplus_change = flows.surplus - base_flows.surplus %>
+    <% years = Scenario::Projection::HORIZON_MONTHS / 12 %>
+    <% x_max = @analysis.x_max_for([ base.reach, result.reach ]) %>
+
+    <section class="bg-container rounded-xl shadow-border-xs p-5 grid grid-cols-1 @3xl:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))] gap-5">
+      <div class="flex flex-col gap-1.5">
+        <p class="flex items-center gap-2 text-xs text-secondary">
+          <span class="w-2 h-2 rounded-full" style="background-color: <%= @scenario.color %>"></span><%= goal.name %>
+        </p>
+        <p class="text-2xl font-medium text-primary text-balance">
+          <%= result.reach.nil? ? t(".headline.not_reached", years: years) : t(".headline.reach", month: month_label(result.reach, baseline)) %>
+        </p>
+        <div class="flex flex-wrap items-center gap-2">
+          <%= delta_pill(delta) %>
+          <span class="text-sm text-secondary">
+            <%= t(".baseline_eta", eta: base.reach.nil? ? t(".not_within", years: years) : month_label(base.reach, baseline)) %>
+          </span>
+        </div>
+      </div>
+      <% [
+           { label: t(".stats.surplus"), value: format_money(Money.new(flows.surplus, baseline.currency), precision: 0),
+             sub: t(".stats.vs_baseline", amount: "#{surplus_change.negative? ? "−" : "+"}#{format_money(Money.new(surplus_change.abs, baseline.currency), precision: 0)}"),
+             sub_class: surplus_change.negative? ? "text-destructive" : "text-success" },
+           { label: t(".stats.time_to_goal"), value: duration_label(result.reach), sub: t(".stats.baseline_duration", duration: duration_label(base.reach)), sub_class: "text-secondary" },
+           { label: t(".stats.goal_amount"), value: format_money(Money.new(result.target, baseline.currency), precision: 0),
+             sub: t(".stats.today", amount: format_money(Money.new(@analysis.projection.current, baseline.currency), precision: 0)), sub_class: "text-secondary" }
+         ].each do |stat| %>
+        <div class="flex flex-col gap-1 @3xl:border-l border-primary @3xl:pl-5">
+          <p class="text-xs text-secondary"><%= stat[:label] %></p>
+          <p class="text-xl font-medium text-primary tabular-nums privacy-sensitive"><%= stat[:value] %></p>
+          <p class="text-xs privacy-sensitive <%= stat[:sub_class] %>"><%= stat[:sub] %></p>
+        </div>
+      <% end %>
+    </section>
+
+    <section class="bg-container rounded-xl shadow-border-xs p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <%= render DS::SegmentedControl.new(aria_label: t(".tabs.label")) do |control| %>
+          <% ScenariosController::TABS.each do |tab| %>
+            <% control.with_segment(t(".tabs.#{tab}"), href: scenario_path(@scenario, goal_id: goal.id, tab: tab), active: @tab == tab) %>
+          <% end %>
+        <% end %>
+        <p class="text-xs text-secondary">
+          <% case @tab %>
+          <% when "projection" %>
+            <%= t(".notes.projection", duration: duration_label(x_max)) %>
+          <% when "cashflow" %>
+            <%= t(".notes.cashflow", count: Scenario::CashflowChart::MONTHS) %>
+          <% else %>
+            <%= t(".notes.sankey", month: month_label(reference, baseline)) %>
+          <% end %>
+        </p>
+      </div>
+
+      <% case @tab %>
+      <% when "projection" %>
+        <div class="h-96 w-full"
+             data-controller="scenario-projection-chart"
+             data-aria-label="<%= t(".chart_label", goal: goal.name) %>"
+             data-scenario-projection-chart-data-value="<%= projection_chart_data(@analysis, projection_series(@analysis, [ [ @scenario, result ] ]), x_max: x_max).to_json %>"></div>
+        <%= render "scenarios/legend", items: [ { name: t("scenarios.baseline"), color: nil, dashed: true }, { name: name, color: @scenario.color } ] %>
+      <% when "cashflow" %>
+        <% chart = Scenario::CashflowChart.new(@analysis, @scenario) %>
+        <div class="w-full h-80 privacy-sensitive"
+             data-controller="bar-chart"
+             data-bar-chart-data-value="<%= chart.bars.to_json %>"
+             data-bar-chart-currency-value="<%= baseline.currency %>"
+             data-bar-chart-income-label-value="<%= t(".cashflow.income") %>"
+             data-bar-chart-expense-label-value="<%= t(".cashflow.spending") %>"></div>
+        <%= render "scenarios/legend", items: [ { name: t(".cashflow.income"), token: "bg-success" }, { name: t(".cashflow.spending"), token: "bg-subdued" } ] %>
+      <% else %>
+        <div class="w-full h-[28rem]">
+          <%= render "pages/dashboard/cashflow_sankey_chart",
+                sankey_data: Scenario::SankeyData.new(@analysis, @scenario, reference).as_json,
+                period: Period.custom(start_date: @analysis.month_date(reference), end_date: @analysis.month_date(reference).end_of_month) %>
+        </div>
+      <% end %>
+    </section>
+
+    <div class="grid grid-cols-1 @4xl:grid-cols-2 gap-5 items-start">
+      <section class="bg-container rounded-xl shadow-border-xs overflow-hidden">
+        <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-primary">
+          <h2 class="text-sm font-medium text-primary"><%= t(".changes.title") %></h2>
+          <div class="flex items-center gap-2">
+            <%= render DS::Button.new(text: t(".changes.delete"), variant: :ghost, size: :sm, icon: "trash-2",
+                  href: scenario_path(@scenario, goal_id: goal.id), method: :delete,
+                  confirm: CustomConfirm.new(destructive: true, high_severity: true,
+                                             title: t(".confirm_delete.title"),
+                                             body: t(".confirm_delete.body", name: name),
+                                             btn_text: t(".confirm_delete.cta"))) %>
+            <%= render DS::Link.new(text: t(".changes.edit"), variant: :secondary, size: :sm, icon: "pencil",
+                  href: edit_scenario_path(@scenario, goal_id: goal.id)) %>
+          </div>
+        </div>
+        <% if @scenario.lever_objects.empty? %>
+          <p class="px-5 py-6 text-sm text-secondary"><%= t(".changes.empty") %></p>
+        <% else %>
+          <ul>
+            <% @scenario.lever_objects.each do |lever| %>
+              <% missing = lever.missing_reference?(baseline) %>
+              <li class="flex items-center gap-3 px-5 py-3 border-b border-primary last:border-b-0">
+                <span class="w-8 h-8 rounded-lg bg-container-inset text-secondary flex items-center justify-center shrink-0"><%= icon(lever.icon, size: "sm", color: "current") %></span>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm font-medium text-primary"><%= lever_summary(lever, baseline) %></p>
+                  <p class="text-xs <%= missing ? "text-warning" : "text-secondary" %>"><%= missing ? t(".changes.left_out_hint") : lever_when(lever, baseline) %></p>
+                </div>
+                <% if missing %>
+                  <%= render DS::Pill.new(label: t(".changes.left_out"), tone: :warning) %>
+                <% else %>
+                  <span class="text-sm font-medium tabular-nums whitespace-nowrap privacy-sensitive <%= lever_impact_class(lever, @analysis) %>"><%= lever_impact_label(lever, @analysis) %></span>
+                <% end %>
+              </li>
+            <% end %>
+          </ul>
+        <% end %>
+      </section>
+
+      <% goal_rows = @analysis.goals.map do |row_goal|
+           row_base = @analysis.baseline_result(row_goal)
+           row_result = @analysis.scenario_result(@scenario, row_goal)
+           { goal: row_goal, base: row_base.reach, scenario: row_result.reach, delta: @analysis.delta(row_base.reach, row_result.reach) }
+         end %>
+      <%= render DS::Table.new(rows: goal_rows, label: t(".goals.label")) do |table| %>
+        <% table.with_column(t(".goals.goal")) do |row| %>
+          <span class="flex items-center gap-2 min-w-0">
+            <%= render Goals::AvatarComponent.new(goal: row[:goal], size: "sm") %>
+            <span class="font-medium text-primary truncate"><%= row[:goal].name %></span>
+          </span>
+        <% end %>
+        <% table.with_column(t(".goals.baseline")) { |row| tag.span(reach_label(row[:base], baseline), class: "text-secondary") } %>
+        <% table.with_column(t(".goals.scenario")) { |row| reach_label(row[:scenario], baseline) } %>
+        <% table.with_column(t(".goals.change"), align: :right) do |row| %>
+          <span class="font-medium whitespace-nowrap <%= { success: "text-success", warning: "text-warning" }.fetch(row[:delta].tone, "text-secondary") %>"><%= delta_label(row[:delta]) %></span>
+        <% end %>
+      <% end %>
+    </div>
+  <% end %>
+</div>

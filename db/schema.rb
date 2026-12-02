@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_01_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -865,6 +865,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.string "name"
     t.boolean "personal_budgets", default: false, null: false
     t.boolean "recurring_transactions_disabled", default: false, null: false
+    t.decimal "scenario_baseline_annual_return", precision: 5, scale: 2, default: "0.0", null: false
+    t.integer "scenario_cashflow_window_months", default: 12, null: false
     t.string "stripe_customer_id"
     t.string "timezone"
     t.datetime "updated_at", null: false
@@ -875,6 +877,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.check_constraint "categorization_shadow_rate >= 0::numeric AND categorization_shadow_rate <= 1::numeric", name: "chk_families_categorization_shadow_rate"
     t.check_constraint "default_account_sharing::text = ANY (ARRAY['shared'::character varying::text, 'private'::character varying::text])", name: "chk_families_default_account_sharing"
     t.check_constraint "month_start_day >= 1 AND month_start_day <= 28", name: "month_start_day_range"
+    t.check_constraint "scenario_baseline_annual_return >= '-50'::integer::numeric AND scenario_baseline_annual_return <= 100::numeric", name: "chk_families_scenario_baseline_annual_return"
+    t.check_constraint "scenario_cashflow_window_months = ANY (ARRAY[3, 6, 12])", name: "chk_families_scenario_cashflow_window_months"
   end
 
   create_table "family_documents", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -2363,6 +2367,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
     t.index ["rule_group_id"], name: "index_rules_on_rule_group_id"
   end
 
+  create_table "scenarios", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "color", null: false
+    t.datetime "created_at", null: false
+    t.uuid "family_id", null: false
+    t.jsonb "levers", default: [], null: false
+    t.string "name"
+    t.datetime "updated_at", null: false
+    t.index ["family_id"], name: "index_scenarios_on_family_id"
+    t.check_constraint "jsonb_typeof(levers) = 'array'::text", name: "chk_scenarios_levers_array"
+  end
+
   create_table "securities", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "asset_class"
     t.string "asset_sub_class"
@@ -3337,6 +3352,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_27_120000) do
   add_foreign_key "rule_runs", "rules"
   add_foreign_key "rules", "families"
   add_foreign_key "rules", "rule_groups", on_delete: :nullify
+  add_foreign_key "scenarios", "families", on_delete: :cascade
   add_foreign_key "security_audit_logs", "users", on_delete: :nullify
   add_foreign_key "security_prices", "securities"
   add_foreign_key "security_splits", "securities", on_delete: :cascade

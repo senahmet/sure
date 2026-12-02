@@ -1,0 +1,291 @@
+---
+en:
+  scenarios:
+    not_found: That scenario no longer exists.
+    baseline: Baseline
+    header:
+      back: Back
+      goal_picker: "Goal: %{goal}"
+    chart:
+      goal: Goal
+    no_goals:
+      title: Scenarios need a goal with a target
+      body: Create a goal with a target amount, then see how extra income, a raise, a new expense or a loan would change when you reach it.
+      cta: New goal
+    index:
+      title: Scenarios
+      subtitle: Try "what if" changes and see how they move your goals. Nothing here touches your real accounts.
+      baseline:
+        label: Your baseline
+        income: Monthly income
+        spending: Monthly spending
+        surplus: Monthly surplus
+        net_worth: Net worth
+        window:
+          one: 1-month average
+          other: "%{count}-month average"
+        categories:
+          one: 1 category
+          other: "%{count} categories"
+        savings_rate: "%{rate}% savings rate"
+        accounts:
+          one: 1 account
+          other: "%{count} accounts"
+      goal:
+        active: Active goal
+        current_path: On your current path
+        not_within: Not within %{years} years
+        saved: "%{amount} saved"
+        target: "%{amount} target"
+        currency_warning: Some of this goal's balance is left out because an exchange rate is missing.
+      scenarios:
+        title: Your scenarios
+        subtitle_html: Each one is compared against your baseline for %{goal}.
+        select_hint: Pick two or more scenarios to merge them into one or compare them.
+        new: New scenario
+        what_if: What if…
+        what_if_hint: Add extra income, a raise, a new expense, selling an asset and more.
+      select:
+        start: Select
+        cancel: Cancel selection
+        none: Select scenarios
+        count_template: "%%{count} selected"
+        merge: Merge
+        compare: Compare
+    card:
+      no_changes: No changes yet
+      left_out: "%{summary} · left out"
+      reach_goal: Reach goal
+      select: Select %{name}
+    show:
+      headline:
+        reach: Reach it in %{month}
+        not_reached: Not reached within %{years} years
+      baseline_eta: "Baseline: %{eta}"
+      not_within: not within %{years} years
+      chart_label: Projected balance for %{goal}
+      stats:
+        surplus: Monthly surplus
+        vs_baseline: "%{amount} vs baseline"
+        time_to_goal: Time to goal
+        baseline_duration: Baseline %{duration}
+        goal_amount: Goal amount
+        today: "%{amount} today"
+      tabs:
+        label: Scenario view
+        projection: Projection
+        cashflow: Cashflow
+        sankey: Where money goes
+      notes:
+        projection: Projected balance, next %{duration}
+        cashflow:
+          one: Monthly income and spending, next month
+          other: Monthly income and spending, next %{count} months
+        sankey: Monthly flow in %{month}, with every change active
+      cashflow:
+        income: Income
+        spending: Spending
+      changes:
+        title: Changes in this scenario
+        delete: Delete
+        edit: Edit
+        empty: No changes yet. Add one to see its effect.
+        left_out: Left out
+        left_out_hint: Its account or category is gone. Edit the scenario to fix it.
+      confirm_delete:
+        title: Delete this scenario?
+        body: "\"%{name}\" and its changes will be removed. Your goals and accounts are not affected."
+        cta: Delete scenario
+      goals:
+        label: Effect on every goal
+        goal: Goal
+        baseline: Baseline
+        scenario: Scenario
+        change: Change
+    edit:
+      title: Edit scenario
+      invalid: Some changes need fixing before they can be saved.
+      name: Scenario name
+      auto_name: Named automatically from the changes below. Type to set your own.
+      custom_name: Custom name.
+      reset_name: Use automatic name
+      color: Color
+      color_option: Color %{number}
+      add_change: Add a change
+      delete: Delete scenario
+      done: Done
+      preview: Live preview · %{goal}
+      surplus_change: Monthly surplus change
+      baseline_eta: Baseline
+    compare:
+      title: Compare scenarios
+      subtitle:
+        one: Comparing 1 scenario against your baseline
+        other: Comparing %{count} scenarios against your baseline
+      chart_title: "%{goal} · projected balance"
+      table_label: Time to reach each goal
+      time_to_reach: Time to reach
+      merge: Merge into one scenario
+      select_two: Select at least two scenarios.
+    merge:
+      merged:
+        one: Merged 1 scenario.
+        other: Merged %{count} scenarios into a new one.
+    destroy:
+      deleted: Scenario deleted.
+    levers:
+      spending: spending
+      defaults:
+        extra_label: Freelance
+        earner_name: Partner
+        expense_label: Childcare
+        loan_label: Car
+      kinds:
+        extra:
+          title: Extra income
+          description: Recurring or one-off
+        salary:
+          title: Salary change
+          description: Raise or cut, as a percentage
+        earner:
+          title: Another earner
+          description: Additional salary at home
+        pause:
+          title: Income pause
+          description: Job gap, leave or sabbatical
+        expense:
+          title: New expense
+          description: Recurring cost or big purchase
+        loan:
+          title: New loan
+          description: Mortgage, car loan or installments
+        cut:
+          title: Spend less
+          description: Cut a spending category
+        sell:
+          title: Sell an asset
+          description: Car, gold or other holding
+        return:
+          title: Investment return
+          description: Annual growth on savings
+    lever_fields:
+      remove: Remove %{name}
+      missing:
+        sell: This account is no longer one of your assets, so this change is left out. Pick another account or remove the change.
+        cut: This category has no spending in your baseline any more, so this change is left out. Pick another category or remove the change.
+      label: What
+      label_hint:
+        extra: e.g. Freelance
+        expense: e.g. Childcare
+        loan: e.g. Car
+      who: Who
+      asset: Asset in Sure
+      category: Category
+      category_option: "%{name} · %{amount}/mo"
+      amount:
+        default: Amount
+        earner: Monthly salary
+        loan: Loan amount
+        sell: Sale price
+      pct:
+        salary: Change (%)
+        cut: Cut by (%)
+        pause: Income lost (%)
+      rate:
+        return: Annual return (%)
+        loan: Interest, yearly (%)
+      down: Down payment from savings (%{currency})
+      term: Term (months)
+      frequency:
+        label: Frequency
+        monthly: Monthly
+        once: One-off
+      when: When
+      start: Starts
+      end: Ends (optional)
+      end_required: Ends
+      loan:
+        payment: Monthly payment
+        interest: Total interest
+        payoff: Paid off
+      errors:
+        kind: Unknown change type.
+        start: Pick a valid start month.
+        end: The end month must be on or after the start.
+        pause_end: An income pause needs an end month.
+        freq: Pick a frequency.
+        amount: The amount can't be negative.
+        down: The down payment can't be negative.
+        pct: The percentage is out of range.
+        rate: The rate is out of range.
+        term: The term must be between 1 and 600 months.
+    cashflow:
+      raise: Raise
+      down_payment: "%{name} down payment"
+      loan_payment: "%{name} loan"
+      sale: Sale of %{name}
+      asset: asset
+    sankey:
+      cash_flow: Cash Flow
+      surplus: Surplus
+      shortfall: Shortfall
+    names:
+      new: New scenario
+      two: "%{first} + %{second}"
+      more: "%{first} + %{count} more"
+      extra_monthly: "%{label} %{amount}/mo"
+      extra_once: "%{label} of %{amount}"
+      salary_raise: "%{pct}% raise"
+      salary_cut: "%{pct}% pay cut"
+      in_month: "%{text} in %{month}"
+      earner: "%{name} earns %{amount}/mo"
+      pause: Income pause
+      pause_for: "%{duration} income pause"
+      expense_monthly: "%{label} %{amount}/mo"
+      expense_once: "%{label} %{amount}"
+      cut_one: Cut %{category} %{pct}%
+      cut_many: Cut %{categories}
+      sell: Sell %{name}
+      loan: "%{label} loan %{amount}"
+      return: "%{rate}% yearly return"
+    summary:
+      extra_monthly: "+%{amount}/mo %{label}"
+      extra_once: "%{amount} %{label}, one-off"
+      salary_raise: "+%{pct}% salary"
+      salary_cut: "−%{pct}% salary"
+      earner: "+%{amount}/mo %{name}"
+      pause_full: No salary
+      pause_partial: "−%{pct}% salary"
+      for_duration: "%{text} for %{duration}"
+      expense_monthly: "−%{amount}/mo %{label}"
+      expense_once: "%{amount} %{label}, one-off"
+      cut: "−%{pct}% %{category}"
+      sell: Sell %{name} · %{amount}
+      loan: "%{amount} %{label} loan · %{payment}/mo"
+      return: "%{rate}%/yr return"
+    when:
+      now: Now
+      once: In %{start}
+      from: From %{start}
+      range: "%{start} – %{finish}"
+      loan:
+        one: "%{start} – %{finish} · 1 payment"
+        other: "%{start} – %{finish} · %{count} payments"
+    impact:
+      monthly: "%{amount}/mo"
+      rate: "%{rate}% / yr"
+    delta:
+      sooner: "%{duration} sooner"
+      later: "%{duration} later"
+      same: No change
+      not_reached: Not reached
+      newly_reachable: Newly reachable
+      out_of_range: Out of range
+    duration:
+      now: now
+      years:
+        one: 1 yr
+        other: "%{count} yrs"
+      months:
+        one: 1 mo
+        other: "%{count} mo"

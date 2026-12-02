@@ -10,7 +10,14 @@
       <span class="text-xs text-subdued">· <%= t(".active_count", count: goals.size) %></span>
     <% end %>
     <% if goals.any? && linkable_account_count > 0 %>
-      <div class="ml-auto shrink-0">
+      <div class="ml-auto shrink-0 flex items-center gap-2">
+        <%= render DS::Link.new(
+          text: t(".scenarios"),
+          variant: "secondary",
+          size: "sm",
+          icon: "flask-conical",
+          href: scenarios_path
+        ) %>
         <%# Same weight as the budget card's edit control (DS::Link,
             secondary, sm) so the two cards' header actions read as one
             family, not two different conventions. %>

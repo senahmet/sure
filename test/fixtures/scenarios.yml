@@ -1,0 +1,10 @@
+freelance:
+  family: dylan_family
+  color: "#2E90FA"
+  levers: <%= [ { "id" => "lv1", "kind" => "extra", "label" => "Freelance", "amount" => 500, "freq" => "monthly", "start" => 1.month.from_now.strftime("%Y-%m"), "end" => "" } ].to_json %>
+
+raise:
+  family: dylan_family
+  name: Ask for a raise
+  color: "#875BF7"
+  levers: <%= [ { "id" => "lv2", "kind" => "salary", "pct" => 10, "start" => 2.months.from_now.strftime("%Y-%m") } ].to_json %>

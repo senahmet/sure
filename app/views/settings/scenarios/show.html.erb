@@ -1,0 +1,44 @@
+<%= content_for :page_title, t(".page_title") %>
+
+<%= settings_section title: t(".baseline_title"), subtitle: t(".baseline_subtitle") do %>
+  <% admin = Current.user.admin? %>
+  <div class="space-y-4">
+    <% unless admin %>
+      <%= render DS::Alert.new(variant: "info", message: t(".admin_only")) %>
+    <% end %>
+
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div class="text-sm space-y-1">
+        <p class="text-primary font-medium" id="scenario_window_label"><%= t(".window_title") %></p>
+        <p class="text-secondary"><%= t(".window_description") %></p>
+      </div>
+      <%= render DS::SegmentedControl.new(aria_label: t(".window_title")) do |control| %>
+        <% Scenario::Baseline::WINDOWS.each do |months| %>
+          <% active = @family.scenario_cashflow_window_months == months %>
+          <% if admin %>
+            <% control.with_segment(t(".window_option", count: months),
+                 href: settings_scenarios_path(family: { scenario_cashflow_window_months: months }),
+                 active: active, data: { turbo_method: :patch }) %>
+          <% else %>
+            <% control.with_segment(t(".window_option", count: months), active: active, disabled: true) %>
+          <% end %>
+        <% end %>
+      <% end %>
+    </div>
+
+    <%= styled_form_with model: @family, url: settings_scenarios_path, method: :patch,
+          class: "flex flex-wrap items-center justify-between gap-4 border-t border-primary pt-4",
+          data: { controller: "auto-submit-form", auto_submit_form_trigger_event_value: "change" } do |form| %>
+      <div class="text-sm space-y-1">
+        <p class="text-primary font-medium"><%= t(".return_title") %></p>
+        <p class="text-secondary"><%= t(".return_description") %></p>
+      </div>
+      <div class="w-40">
+        <%= form.number_field :scenario_baseline_annual_return,
+              value: input_number(@family.scenario_baseline_annual_return),
+              label: t(".return_label"), min: -50, max: 100, step: "any", disabled: !admin,
+              data: { auto_submit_form_target: "auto" } %>
+      </div>
+    <% end %>
+  </div>
+<% end %>

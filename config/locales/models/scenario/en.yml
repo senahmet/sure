@@ -1,0 +1,9 @@
+---
+en:
+  activerecord:
+    errors:
+      models:
+        scenario:
+          attributes:
+            levers:
+              too_many: can't have more than %{count} changes

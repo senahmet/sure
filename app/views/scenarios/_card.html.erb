@@ -1,0 +1,50 @@
+<%# locals: (scenario:, analysis:) %>
+<% base = analysis.baseline_result %>
+<% result = analysis.scenario_result(scenario) %>
+<% delta = analysis.scenario_delta(scenario) %>
+<% name = scenario_name(scenario, analysis.baseline) %>
+<div class="relative">
+  <%= link_to scenario_path(scenario, goal_id: analysis.goal.id),
+        class: "bg-container rounded-xl shadow-border-xs hover:shadow-border-md transition-shadow p-4 flex flex-col gap-3 h-full",
+        data: { action: "scenario-selection#cardClick", scenario_selection_id_param: scenario.id } do %>
+    <div class="flex items-center gap-2 pr-6">
+      <span class="w-2 h-2 rounded-full shrink-0" style="background-color: <%= scenario.color %>"></span>
+      <span class="text-sm font-medium text-primary flex-1 truncate"><%= name %></span>
+      <span data-scenario-selection-target="browse"><%= icon("chevron-right", size: "sm", class: "text-subdued") %></span>
+    </div>
+
+    <div class="flex flex-wrap gap-1.5 min-h-6">
+      <% if scenario.lever_objects.any? %>
+        <% scenario.lever_objects.each do |lever| %>
+          <% if lever.missing_reference?(analysis.baseline) %>
+            <%= render DS::Pill.new(label: t("scenarios.card.left_out", summary: lever_summary(lever, analysis.baseline)), tone: :warning, marker: false, truncate: true) %>
+          <% else %>
+            <%= render DS::Pill.new(label: lever_summary(lever, analysis.baseline), tone: :neutral, marker: false, truncate: true) %>
+          <% end %>
+        <% end %>
+      <% else %>
+        <%= render DS::Pill.new(label: t("scenarios.card.no_changes"), tone: :neutral, marker: false) %>
+      <% end %>
+    </div>
+
+    <div class="h-14 w-full privacy-sensitive"
+         data-controller="scenario-projection-chart"
+         data-scenario-projection-chart-compact-value="true"
+         data-scenario-projection-chart-data-value="<%= projection_chart_data(analysis, projection_series(analysis, [ [ scenario, result ] ]), x_max: analysis.x_max_for([ base.reach, result.reach ])).to_json %>"></div>
+
+    <div class="mt-auto flex items-end justify-between gap-2">
+      <div>
+        <p class="text-xs text-secondary"><%= t("scenarios.card.reach_goal") %></p>
+        <p class="text-sm font-medium text-primary"><%= reach_label(result.reach, analysis.baseline) %></p>
+      </div>
+      <%= delta_pill(delta) %>
+    </div>
+  <% end %>
+
+  <input type="checkbox" name="ids[]" value="<%= scenario.id %>" hidden
+         id="<%= dom_id(scenario, :select) %>"
+         class="checkbox checkbox--light absolute top-4 right-4"
+         aria-label="<%= t("scenarios.card.select", name: name) %>"
+         data-scenario-selection-target="checkbox"
+         data-action="scenario-selection#update">
+</div>

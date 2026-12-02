@@ -12,6 +12,14 @@ nav_sections = [
       { label: t(".payment_label"), path: settings_payment_path, icon: "circle-dollar-sign", searchable: true, if: !self_hosted? && Current.family&.can_manage_subscription? }
     ]
   },
+  (
+    preview_features_enabled? ? {
+      header: t(".planning_section_title"),
+      items: [
+        { label: t(".scenarios_label"), path: settings_scenarios_path, icon: "flask-conical", searchable: true }
+      ]
+    } : nil
+  ),
   {
     header: t(".transactions_section_title"),
     items: [

@@ -1,7 +1,7 @@
 <%= render DS::Menu.new(variant: :button, placement: placement) do |menu| %>
   <% menu.with_button(
        type: "button",
-       class: "inline-flex items-center gap-1.5 bg-container border border-secondary font-medium rounded-lg pl-3 pr-2 py-2 text-sm cursor-pointer text-primary hover:bg-container-inset-hover focus:outline-hidden focus:ring-0",
+       class: UI::PeriodPicker::TRIGGER_CLASSES,
        aria: { label: t("UI.period_picker.aria_label", period: selected_label) }
      ) do %>
     <span class="whitespace-nowrap"><%= selected_label %></span>
