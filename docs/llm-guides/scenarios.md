@@ -42,8 +42,8 @@ Settings::ScenariosController (show, update)
   current month (`Lever.month_offset`). Offset 0 is this month, and a start in
   the past counts from 0.
 
-Lever kinds: `extra`, `salary`, `earner`, `pause`, `expense`, `loan`, `cut`,
-`sell` and `return`.
+Lever kinds: `extra`, `salary`, `earner`, `pause`, `expense`, `loan`,
+`purchase`, `cut`, `sell` and `return`.
 
 - `extra` and `expense` take a frequency: `weekly` (52/12 of the amount
   each month), `monthly`, `yearly` (in the start month and every twelve
@@ -59,7 +59,21 @@ Lever kinds: `extra`, `salary`, `earner`, `pause`, `expense`, `loan`, `cut`,
   goal in the start month, and the repayments are left out
   (`Cashflow.new(..., goal:)`), because they begin after the purchase. Every
   other goal, the cash-flow chart and the Sankey still see the repayments.
-  The goal's target stays the full price. Adding one means a `FIELDS` entry, an `ICONS` entry,
+  The goal's target stays the full price.
+- A `purchase` buys a goal with a loan once it is affordable: it names the
+  goal, a minimum down payment (`down_pct` of the target), the loan's rate,
+  `rate_period` and term, and an optional earliest month (`start`).
+  `Scenario::Purchase` runs the goal's projection with the scenario's other
+  levers (never another purchase) and picks the first month from `start`
+  where the goal's savings cover the down payment and the repayment on
+  `target − savings` fits the scenario's surplus the month after
+  (`Lever#payment_for`). Savings above the minimum borrow less; savings that
+  cover the whole target buy without a loan. `Analysis#effective_levers`
+  swaps the purchase for the goal-funding `loan` that plan describes (same
+  id, starting in the purchase month), so every projection, cash flow and
+  Sankey works on ordinary loans. A purchase that is never affordable
+  within the horizon drops out. The builder and detail page show the plan
+  (`Analysis#purchase_plan`). Adding one means a `FIELDS` entry, an `ICONS` entry,
 defaults in `Lever.build`, its effect in `Scenario::Cashflow` (or in
 `Scenario::Projection` for rate changes like `return`), the helper copy
 (`lever_summary`, `scenario_auto_name`), fields in `_lever_fields.html.erb`,
@@ -113,7 +127,7 @@ reach months into a `Delta` (`sooner`, `later`, `same`, `not_reached`,
 ## Invariants and gotchas
 
 - **Missing references.** A `sell` lever names an account, a `cut` lever names an
-  expense category and a goal-funding `loan` names a goal. When that account
+  expense category and a goal-funding `loan` or a `purchase` names a goal. When that account
   is no longer an asset, the category has no spending in the window, or the
   goal is no longer eligible (`Baseline#goal`), `Lever#missing_reference?` is true.
   `Analysis#effective_levers` leaves such levers out of every projection,

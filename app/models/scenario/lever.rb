@@ -6,7 +6,7 @@
 # Dates are calendar months ("YYYY-MM"). Projections count months from the
 # current one, so `start_offset` 0 means "this month".
 class Scenario::Lever
-  KINDS = %w[extra salary earner pause expense loan cut sell return].freeze
+  KINDS = %w[extra salary earner pause expense loan purchase cut sell return].freeze
   FREQUENCIES = %w[weekly monthly yearly once].freeze
   RATE_PERIODS = %w[monthly yearly].freeze
 
@@ -17,6 +17,7 @@ class Scenario::Lever
     "pause" => %w[pct start end],
     "expense" => %w[label amount freq start end],
     "loan" => %w[label goal_id amount down rate rate_period term start],
+    "purchase" => %w[label goal_id down_pct rate rate_period term start],
     "cut" => %w[category_id pct start end],
     "sell" => %w[account_id amount start],
     "return" => %w[rate start]
@@ -29,12 +30,13 @@ class Scenario::Lever
     "pause" => "circle-pause",
     "expense" => "receipt",
     "loan" => "landmark",
+    "purchase" => "house",
     "cut" => "scissors",
     "sell" => "tag",
     "return" => "percent"
   }.freeze
 
-  NUMERIC_FIELDS = %w[amount down pct rate term].freeze
+  NUMERIC_FIELDS = %w[amount down down_pct pct rate term].freeze
   MONTH_FORMAT = /\A\d{4}-(0[1-9]|1[0-2])\z/
 
   # Inclusive bounds; anything outside is a validation error rather than a
@@ -44,7 +46,8 @@ class Scenario::Lever
     "pause" => { "pct" => 0..100 },
     "cut" => { "pct" => 0..100 },
     "return" => { "rate" => -50..100 },
-    "loan" => { "term" => 1..600 }
+    "loan" => { "term" => 1..600 },
+    "purchase" => { "term" => 1..600, "down_pct" => 0..100 }
   }.freeze
 
   LOAN_RATE_RANGES = { "monthly" => 0..20, "yearly" => 0..200 }.freeze
@@ -57,7 +60,7 @@ class Scenario::Lever
 
   # A new lever with defaults sized to the family's own figures, so the live
   # preview moves the moment a change is added.
-  def self.build(kind, baseline:, today: Date.current)
+  def self.build(kind, baseline:, today: Date.current, goal_id: nil)
     raise ArgumentError, "unknown lever kind #{kind.inspect}" unless KINDS.include?(kind)
 
     income = baseline.monthly_income.to_d
@@ -71,6 +74,9 @@ class Scenario::Lever
     when "pause" then { "pct" => 100, "start" => later, "end" => month_key(today + 11.months) }
     when "expense" then { "label" => I18n.t("scenarios.levers.defaults.expense_label"), "amount" => rounded(income * 0.1), "freq" => "monthly", "start" => soon, "end" => "" }
     when "loan" then { "label" => I18n.t("scenarios.levers.defaults.loan_label"), "amount" => rounded(income * 6), "down" => 0, "rate" => 3, "rate_period" => "monthly", "term" => 36, "start" => later }
+    when "purchase"
+      goal_id = (baseline.goal(goal_id) || baseline.goals.first)&.id
+      { "label" => I18n.t("scenarios.levers.defaults.purchase_label"), "goal_id" => goal_id.to_s, "down_pct" => 20, "rate" => 3, "rate_period" => "monthly", "term" => 120, "start" => "" }
     when "cut" then { "category_id" => baseline.expense_categories.first&.key.to_s, "pct" => 20, "start" => soon, "end" => "" }
     when "sell"
       account = baseline.asset_accounts.first
@@ -129,6 +135,7 @@ class Scenario::Lever
   def goal_id = attributes["goal_id"].presence
   def amount = attributes["amount"].to_d
   def down = attributes["down"].to_d
+  def down_pct = attributes["down_pct"].to_d
   def pct = attributes["pct"].to_d
   def rate = attributes["rate"].to_d
   def term = [ attributes["term"].to_i, 1 ].max
@@ -151,6 +158,7 @@ class Scenario::Lever
     when "sell" then baseline.asset(account_id).nil?
     when "cut" then baseline.expense_category(category_id).nil?
     when "loan" then goal_id.present? && baseline.goal(goal_id).nil?
+    when "purchase" then baseline.goal(goal_id).nil?
     else false
     end
   end
@@ -161,6 +169,13 @@ class Scenario::Lever
   # savings, and the repayments begin once the purchase is made.
   def funds_goal?(goal = nil)
     kind == "loan" && goal_id.present? && (goal.nil? || goal_id == goal.id.to_s)
+  end
+
+  # Buying a goal with a loan once it is affordable. Projections never use it
+  # directly: Scenario::Purchase works out the month and the loan, and the
+  # analysis swaps it for the goal-funding loan that comes out of that.
+  def purchase?
+    kind == "purchase"
   end
 
   def once?
@@ -218,7 +233,11 @@ class Scenario::Lever
 
   # Level monthly payment on an amortizing loan.
   def loan_payment
-    principal = amount
+    payment_for(amount)
+  end
+
+  def payment_for(principal)
+    principal = principal.to_d
     return principal / term if monthly_rate.zero?
 
     principal * monthly_rate / (1 - (1 + monthly_rate)**-term)
@@ -251,7 +270,8 @@ class Scenario::Lever
     errors << :end if field?("end") && start.present? && end_month.present? && end_month < start
     errors << :pause_end if kind == "pause" && end_month.blank?
     errors << :freq if field?("freq") && !FREQUENCIES.include?(frequency)
-    if kind == "loan"
+    errors << :goal if purchase? && goal_id.blank?
+    if kind.in?(%w[loan purchase])
       errors << :rate_period unless RATE_PERIODS.include?(rate_period)
       errors << :rate unless LOAN_RATE_RANGES.fetch(rate_period, LOAN_RATE_RANGES["yearly"]).cover?(rate)
     end

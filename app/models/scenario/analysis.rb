@@ -45,10 +45,26 @@ class Scenario::Analysis
     result(effective_levers(scenario), for_goal)
   end
 
-  # The scenario's levers minus any whose account or category has gone, which
-  # the pages still list, with a warning, but no calculation counts.
+  # The scenario's levers minus any whose account, category or goal has gone,
+  # which the pages still list, with a warning, but no calculation counts. A
+  # purchase becomes the goal-funding loan its plan works out, or drops out
+  # when it is never affordable.
   def effective_levers(scenario)
-    scenario.lever_objects.reject { |lever| lever.missing_reference?(baseline) }
+    levers = present_levers(scenario)
+    levers.filter_map { |lever| lever.purchase? ? purchase(scenario, lever).loan_lever : lever }
+  end
+
+  def purchase(scenario, lever)
+    others = present_levers(scenario).reject(&:purchase?)
+    @purchases ||= {}
+    @purchases[[ lever.to_h, others.map(&:to_h) ]] ||=
+      Scenario::Purchase.new(projection(baseline.goal(lever.goal_id)), lever, others)
+  end
+
+  def purchase_plan(scenario, lever)
+    return nil if lever.missing_reference?(baseline)
+
+    purchase(scenario, lever).plan
   end
 
   def delta(base_reach, scenario_reach)
@@ -104,9 +120,10 @@ class Scenario::Analysis
     Scenario::Cashflow.new(baseline, [], month)
   end
 
-  # Surplus change one lever makes in the month it starts.
+  # Surplus change one lever makes in the month it starts. A purchase has no
+  # start of its own; its plan says what it costs.
   def lever_impact(lever)
-    return 0.to_d if lever.missing_reference?(baseline)
+    return 0.to_d if lever.missing_reference?(baseline) || lever.purchase?
 
     month = lever.start_offset(today: baseline.today)
     Scenario::Cashflow.new(baseline, [ lever ], month).surplus - baseline.monthly_surplus
@@ -115,4 +132,9 @@ class Scenario::Analysis
   def month_date(offset)
     baseline.today.beginning_of_month + offset.months
   end
+
+  private
+    def present_levers(scenario)
+      scenario.lever_objects.reject { |lever| lever.missing_reference?(baseline) }
+    end
 end

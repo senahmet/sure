@@ -35,7 +35,7 @@ class ScenariosController < ApplicationController
     @scenario.name = nil if params[:reset_name].present?
     @scenario.color = attrs[:color] if attrs.key?(:color)
     @scenario.assign_lever_params(attrs[:levers].to_h)
-    @scenario.add_lever(params[:add_lever], baseline: @analysis.baseline) if Scenario::Lever::KINDS.include?(params[:add_lever])
+    @scenario.add_lever(params[:add_lever], baseline: @analysis.baseline, goal_id: @analysis.goal&.id) if Scenario::Lever::KINDS.include?(params[:add_lever])
     @scenario.remove_lever(params[:remove_lever]) if params[:remove_lever].present?
 
     if @scenario.save

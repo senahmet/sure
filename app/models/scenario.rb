@@ -30,8 +30,8 @@ class Scenario < ApplicationRecord
     Array(levers).map { |hash| Scenario::Lever.from_h(hash) }
   end
 
-  def add_lever(kind, baseline:)
-    self.levers = Array(levers) + [ Scenario::Lever.build(kind, baseline: baseline).to_h ]
+  def add_lever(kind, baseline:, goal_id: nil)
+    self.levers = Array(levers) + [ Scenario::Lever.build(kind, baseline: baseline, goal_id: goal_id).to_h ]
   end
 
   def remove_lever(lever_id)

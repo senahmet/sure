@@ -144,11 +144,13 @@ en:
       deleted: Scenario deleted.
     levers:
       spending: spending
+      goal: your goal
       defaults:
         extra_label: Freelance
         earner_name: Partner
         expense_label: Childcare
         loan_label: Car
+        purchase_label: Home
       kinds:
         extra:
           title: Extra income
@@ -168,6 +170,9 @@ en:
         loan:
           title: New loan
           description: Mortgage, car loan or installments
+        purchase:
+          title: Buy with a loan
+          description: Find the first month savings and a loan can buy a goal
         cut:
           title: Spend less
           description: Cut a spending category
@@ -183,11 +188,13 @@ en:
         sell: This account is no longer one of your assets, so this change is left out. Pick another account or remove the change.
         cut: This category has no spending in your baseline any more, so this change is left out. Pick another category or remove the change.
         loan: The goal this loan was for is gone or no longer has a target, so this change is left out. Pick another goal or remove the change.
+        purchase: The goal to buy is gone or no longer has a target, so this change is left out. Pick another goal or remove the change.
       label: What
       label_hint:
         extra: e.g. Freelance
         expense: e.g. Childcare
         loan: e.g. Car
+        purchase: e.g. Home
       who: Who
       goal:
         label: To buy
@@ -208,7 +215,10 @@ en:
       rate:
         return: Annual return (%)
         loan: Interest (%)
+        purchase: Interest (%)
       down: Down payment from savings (%{currency}, optional)
+      down_pct: Minimum down payment (% of the goal)
+      earliest: Earliest purchase (optional)
       rate_period:
         label: Rate per
         monthly: Month
@@ -228,6 +238,13 @@ en:
         payment: Monthly payment
         interest: Total interest
         payoff: Paid off
+      purchase:
+        month: Earliest purchase
+        savings: Savings then
+        loan: Loan
+        payment: Monthly payment
+        hint: The first month your savings for this goal cover the %{down} down payment and your monthly savings can carry the repayment. The loan is the rest of the %{target} goal.
+        none: Not affordable within %{years} years on these terms. Savings must reach the %{down} down payment and monthly savings must cover the repayment; try a longer term, a lower rate or a smaller down payment.
       errors:
         kind: Unknown change type.
         start: Pick a valid start month.
@@ -240,6 +257,8 @@ en:
         rate: The rate is out of range.
         rate_period: Pick whether the rate is monthly or yearly.
         term: The term must be between 1 and 600 months.
+        goal: Pick the goal to buy.
+        down_pct: The down payment must be between 0% and 100%.
     cashflow:
       raise: Raise
       down_payment: "%{name} down payment"
@@ -273,6 +292,7 @@ en:
       cut_many: Cut %{categories}
       sell: Sell %{name}
       loan: "%{label} loan %{amount}"
+      purchase: Buy %{goal} with a loan
       return: "%{rate}% yearly return"
     summary:
       extra_weekly: "+%{amount}/wk %{label}"
@@ -293,12 +313,20 @@ en:
       sell: Sell %{name} · %{amount}
       loan: "%{amount} %{label} loan · %{payment}/mo"
       loan_for_goal: "%{amount} %{label} loan for %{goal} · %{payment}/mo"
+      purchase: "Buy %{goal} with a loan · %{rate}, %{term} mo"
+      rate_monthly: "%{rate}%/mo"
+      rate_yearly: "%{rate}%/yr"
       return: "%{rate}%/yr return"
     when:
       now: Now
       once: In %{start}
       from: From %{start}
       range: "%{start} – %{finish}"
+      purchase: "Buy in %{month} · %{loan} loan"
+      purchase_cash: Buy in %{month} · savings cover it, no loan needed
+      purchase_none: Not affordable within %{years} years
+      purchase_asap: As soon as it's affordable
+      purchase_from: From %{start}, as soon as it's affordable
       loan:
         one: "%{start} – %{finish} · 1 payment"
         other: "%{start} – %{finish} · %{count} payments"

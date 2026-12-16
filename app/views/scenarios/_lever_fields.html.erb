@@ -1,4 +1,4 @@
-<%# locals: (form:, lever:, baseline:) %>
+<%# locals: (form:, lever:, baseline:, purchase: nil) %>
 <% auto = { auto_submit_form_target: "auto" } %>
 <% amount_label = t("scenarios.lever_fields.amount.#{lever.kind}", default: t("scenarios.lever_fields.amount.default")) %>
 <% currency = Money::Currency.new(baseline.currency).symbol %>
@@ -43,7 +43,8 @@
     <% if lever.field?("goal_id") %>
       <%= lf.select :goal_id,
             baseline.goals.map { |goal| [ goal.name, goal.id ] },
-            { label: t("scenarios.lever_fields.goal.label"), selected: lever.goal_id, include_blank: t("scenarios.lever_fields.goal.none") },
+            { label: t("scenarios.lever_fields.goal.label"), selected: lever.goal_id,
+              include_blank: lever.purchase? ? missing : t("scenarios.lever_fields.goal.none") },
             { data: auto } %>
     <% end %>
     <% if lever.field?("amount") %>
@@ -68,6 +69,10 @@
       <%= lf.number_field :down, value: input_number(lever.down), label: t("scenarios.lever_fields.down", currency: currency), min: 0, step: "any",
             class: "form-field__input privacy-sensitive", data: auto %>
     <% end %>
+    <% if lever.field?("down_pct") %>
+      <%= lf.number_field :down_pct, value: input_number(lever.down_pct), label: t("scenarios.lever_fields.down_pct"),
+            min: 0, max: 100, step: "any", data: auto %>
+    <% end %>
     <% if lever.field?("term") %>
       <%= lf.number_field :term, value: lever.term, label: t("scenarios.lever_fields.term"), min: 1, max: 600, step: 1, data: auto %>
     <% end %>
@@ -77,7 +82,9 @@
             { label: t("scenarios.lever_fields.frequency.label"), selected: lever.frequency },
             { data: auto } %>
     <% end %>
-    <%= lf.month_field :start, value: lever.start, label: lever.once? ? t("scenarios.lever_fields.when") : t("scenarios.lever_fields.start"), data: auto %>
+    <%= lf.month_field :start, value: lever.start,
+          label: lever.purchase? ? t("scenarios.lever_fields.earliest") : (lever.once? ? t("scenarios.lever_fields.when") : t("scenarios.lever_fields.start")),
+          data: auto %>
     <% if lever.field?("end") && !lever.once? %>
       <%= lf.month_field :end, value: lever.end_month,
             label: lever.kind == "pause" ? t("scenarios.lever_fields.end_required") : t("scenarios.lever_fields.end"),
@@ -105,6 +112,37 @@
         <dd class="text-sm font-medium text-primary"><%= month_label(lever.loan_payoff_offset(today: baseline.today), baseline) %></dd>
       </div>
     </dl>
+  <% end %>
+
+  <% if purchase %>
+    <% plan = purchase.plan %>
+    <% if plan %>
+      <dl class="grid grid-cols-2 @md:grid-cols-4 gap-3 rounded-lg bg-container-inset px-4 py-3">
+        <div>
+          <dt class="text-xs text-secondary"><%= t("scenarios.lever_fields.purchase.month") %></dt>
+          <dd class="text-sm font-medium text-primary"><%= month_label(plan.month, baseline) %></dd>
+        </div>
+        <div>
+          <dt class="text-xs text-secondary"><%= t("scenarios.lever_fields.purchase.savings") %></dt>
+          <dd class="text-sm font-medium text-primary tabular-nums privacy-sensitive"><%= format_money(Money.new(plan.down_payment, baseline.currency), precision: 0) %></dd>
+        </div>
+        <div>
+          <dt class="text-xs text-secondary"><%= t("scenarios.lever_fields.purchase.loan") %></dt>
+          <dd class="text-sm font-medium text-primary tabular-nums privacy-sensitive"><%= format_money(Money.new(plan.loan, baseline.currency), precision: 0) %></dd>
+        </div>
+        <div>
+          <dt class="text-xs text-secondary"><%= t("scenarios.lever_fields.purchase.payment") %></dt>
+          <dd class="text-sm font-medium text-primary tabular-nums privacy-sensitive"><%= format_money(Money.new(plan.payment, baseline.currency), precision: 0) %></dd>
+        </div>
+      </dl>
+      <p class="text-xs text-secondary -mt-1">
+        <%= t("scenarios.lever_fields.purchase.hint", down: format_money(Money.new(purchase.minimum_down_payment, baseline.currency), precision: 0),
+              target: format_money(Money.new(purchase.projection.target, baseline.currency), precision: 0)) %>
+      </p>
+    <% else %>
+      <%= render DS::Alert.new(variant: :warning, message: t("scenarios.lever_fields.purchase.none", years: Scenario::Projection::HORIZON_MONTHS / 12,
+            down: format_money(Money.new(purchase.minimum_down_payment, baseline.currency), precision: 0))) %>
+    <% end %>
   <% end %>
 
   <% unless lever.valid? %>

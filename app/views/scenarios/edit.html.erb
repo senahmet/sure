@@ -46,7 +46,8 @@
         <% end %>
 
         <% @scenario.lever_objects.each do |lever| %>
-          <%= render "scenarios/lever_fields", form: form, lever: lever, baseline: baseline %>
+          <%= render "scenarios/lever_fields", form: form, lever: lever, baseline: baseline,
+                purchase: (@analysis.purchase(@scenario, lever) if lever.purchase? && !lever.missing_reference?(baseline)) %>
         <% end %>
 
         <section class="space-y-2.5" aria-labelledby="add_change_heading">

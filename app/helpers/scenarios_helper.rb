@@ -66,6 +66,8 @@ module ScenariosHelper
       else
         t("scenarios.summary.loan", amount: amount, label: label, payment: compact_money(lever.loan_payment, baseline))
       end
+    when "purchase"
+      t("scenarios.summary.purchase", goal: purchase_goal_name(lever, baseline), rate: loan_rate_label(lever), term: lever.term)
     when "return"
       t("scenarios.summary.return", rate: format_pct(lever.rate))
     end
@@ -74,7 +76,9 @@ module ScenariosHelper
   def lever_when(lever, baseline)
     start = lever.start.present? ? month_label(lever.start_offset(today: baseline.today), baseline) : t("scenarios.when.now")
 
-    if lever.kind == "loan"
+    if lever.purchase?
+      lever.start.present? ? t("scenarios.when.purchase_from", start: start) : t("scenarios.when.purchase_asap")
+    elsif lever.kind == "loan"
       t("scenarios.when.loan", start: start, finish: month_label(lever.loan_payoff_offset(today: baseline.today), baseline), count: lever.term)
     elsif lever.once?
       t("scenarios.when.once", start: start)
@@ -87,8 +91,22 @@ module ScenariosHelper
     end
   end
 
+  # When a purchase happens and what it borrows, from its plan.
+  def purchase_when(plan, baseline)
+    return t("scenarios.when.purchase_none", years: Scenario::Projection::HORIZON_MONTHS / 12) if plan.nil?
+    return t("scenarios.when.purchase_cash", month: month_label(plan.month, baseline)) unless plan.loan.positive?
+
+    t("scenarios.when.purchase", month: month_label(plan.month, baseline), loan: compact_money(plan.loan, baseline))
+  end
+
   # The surplus change a lever makes, signed, or the rate for a return lever.
-  def lever_impact_label(lever, analysis)
+  # A purchase shows the repayment its plan works out.
+  def lever_impact_label(lever, analysis, plan: nil)
+    if lever.purchase?
+      return "—" unless plan&.payment&.positive?
+
+      return t("scenarios.impact.monthly", amount: "−#{format_money(Money.new(plan.payment, analysis.baseline.currency), precision: 0)}")
+    end
     return t("scenarios.impact.rate", rate: format_pct(lever.rate)) if lever.kind == "return"
     return t("scenarios.impact.monthly", amount: "−#{format_money(Money.new(lever.loan_payment, analysis.baseline.currency), precision: 0)}") if lever.kind == "loan"
 
@@ -104,7 +122,8 @@ module ScenariosHelper
     end
   end
 
-  def lever_impact_class(lever, analysis)
+  def lever_impact_class(lever, analysis, plan: nil)
+    return (plan&.payment&.positive? ? "text-destructive" : "text-secondary") if lever.purchase?
     return "text-secondary" if lever.kind == "return"
     return "text-destructive" if lever.kind == "loan"
 
@@ -165,7 +184,7 @@ module ScenariosHelper
   end
 
   def lever_rate_range(lever)
-    return Scenario::Lever::LOAN_RATE_RANGES[lever.rate_period] if lever.kind == "loan"
+    return Scenario::Lever::LOAN_RATE_RANGES[lever.rate_period] if lever.kind.in?(%w[loan purchase])
 
     Scenario::Lever::RANGES.dig(lever.kind, "rate")
   end
@@ -231,8 +250,17 @@ module ScenariosHelper
         t("scenarios.names.expense_#{frequency_key(lever)}", label: label, amount: amount)
       when "sell" then t("scenarios.names.sell", name: baseline.asset(lever.account_id)&.name || t("scenarios.cashflow.asset"))
       when "loan" then t("scenarios.names.loan", label: upcase_first(lever.label || t("scenarios.levers.defaults.loan_label")), amount: amount)
+      when "purchase" then t("scenarios.names.purchase", goal: purchase_goal_name(lever, baseline))
       when "return" then t("scenarios.names.return", rate: format_pct(lever.rate))
       end
+    end
+
+    def purchase_goal_name(lever, baseline)
+      baseline.goal(lever.goal_id)&.name || t("scenarios.levers.goal")
+    end
+
+    def loan_rate_label(lever)
+      t("scenarios.summary.rate_#{lever.rate_period}", rate: format_pct(lever.rate))
     end
 
     def trim_number(value)

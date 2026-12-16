@@ -110,16 +110,17 @@
           <ul>
             <% @scenario.lever_objects.each do |lever| %>
               <% missing = lever.missing_reference?(baseline) %>
+              <% plan = @analysis.purchase_plan(@scenario, lever) if lever.purchase? %>
               <li class="flex items-center gap-3 px-5 py-3 border-b border-primary last:border-b-0">
                 <span class="w-8 h-8 rounded-lg bg-container-inset text-secondary flex items-center justify-center shrink-0"><%= icon(lever.icon, size: "sm", color: "current") %></span>
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-medium text-primary"><%= lever_summary(lever, baseline) %></p>
-                  <p class="text-xs <%= missing ? "text-warning" : "text-secondary" %>"><%= missing ? t(".changes.left_out_hint") : lever_when(lever, baseline) %></p>
+                  <p class="text-xs <%= missing ? "text-warning" : "text-secondary" %>"><%= missing ? t(".changes.left_out_hint") : (lever.purchase? ? purchase_when(plan, baseline) : lever_when(lever, baseline)) %></p>
                 </div>
                 <% if missing %>
                   <%= render DS::Pill.new(label: t(".changes.left_out"), tone: :warning) %>
                 <% else %>
-                  <span class="text-sm font-medium tabular-nums whitespace-nowrap privacy-sensitive <%= lever_impact_class(lever, @analysis) %>"><%= lever_impact_label(lever, @analysis) %></span>
+                  <span class="text-sm font-medium tabular-nums whitespace-nowrap privacy-sensitive <%= lever_impact_class(lever, @analysis, plan: plan) %>"><%= lever_impact_label(lever, @analysis, plan: plan) %></span>
                 <% end %>
               </li>
             <% end %>

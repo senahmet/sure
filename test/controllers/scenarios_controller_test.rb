@@ -89,6 +89,28 @@ class ScenariosControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "a purchase is added for the goal being looked at and shows its plan" do
+    patch scenario_url(@scenario, goal_id: scenario_goal_id), params: { add_lever: "purchase" }
+
+    lever = @scenario.reload.lever_objects.last
+    assert_equal "purchase", lever.kind
+    assert_equal scenario_goal_id.to_s, lever.goal_id
+
+    get edit_scenario_url(@scenario, goal_id: scenario_goal_id)
+    assert_response :success
+    assert_select "input[name='scenario[levers][#{lever.id}][down_pct]']"
+    assert_no_match(/translation missing/i, response.body)
+    shows_plan = response.body.include?(I18n.t("scenarios.lever_fields.purchase.month"))
+    assert shows_plan || response.body.include?("Not affordable within"), "the builder shows the purchase plan or why there is none"
+
+    ScenariosController::TABS.each do |tab|
+      get scenario_url(@scenario, tab: tab)
+      assert_response :success
+    end
+    get scenarios_url
+    assert_response :success
+  end
+
   test "update re-renders the builder for an invalid lever" do
     patch scenario_url(@scenario), params: { scenario: { levers: { "lv1" => { amount: "-5" } } } }
 
