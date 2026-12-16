@@ -71,20 +71,29 @@ class Scenario::Analysis
     delta(baseline_result(for_goal).reach, scenario_result(scenario, for_goal).reach)
   end
 
-  # Months to chart: enough to show every reach date with some room after,
-  # at least two years, and the whole horizon when a line never gets there.
+  # Months to chart: up to the last reach date, since what happens after a
+  # goal is met doesn't matter here, or the whole horizon when a line never
+  # gets there.
   def x_max_for(reaches)
     horizon = Scenario::Projection::HORIZON_MONTHS
     return horizon if reaches.any?(&:nil?)
 
-    (((reaches.max + 6) / 6.0).ceil * 6).clamp(24, horizon)
+    ((reaches.max / 3.0).ceil * 3).clamp(6, horizon)
   end
 
-  # The month the stats and Sankey describe: the latest lever start, so every
-  # change is in effect.
-  def reference_month(scenario)
-    effective_levers(scenario).map { |lever| lever.start_offset(today: baseline.today) }.max.to_i
-           .clamp(0, Scenario::Projection::HORIZON_MONTHS)
+  # Months the scenario's stats cover: those before it reaches the goal, or
+  # the whole horizon when it never does.
+  def months_until_reach(scenario, for_goal = goal)
+    reach = for_goal && scenario_result(scenario, for_goal).reach
+    reach.nil? ? Scenario::Projection::HORIZON_MONTHS : [ reach, 1 ].max
+  end
+
+  # The month the stats and Sankey describe: the latest month a lever's
+  # lasting effect begins, so every change is in effect, but no later than
+  # the last month before the goal is reached.
+  def reference_month(scenario, for_goal = goal)
+    latest = effective_levers(scenario).map { |lever| lever.effect_offset(today: baseline.today) }.max.to_i
+    [ latest, months_until_reach(scenario, for_goal) - 1 ].min.clamp(0, Scenario::Projection::HORIZON_MONTHS)
   end
 
   def cashflow(scenario, month)

@@ -14,7 +14,7 @@ plan-page button and settings nav entry are wrapped in
 ## Architecture overview
 
 ```text
-ScenariosController (index, show, edit, update, compare, merge, create, destroy)
+ScenariosController (index, show, edit, rename, update, compare, merge, create, destroy)
   → Scenario::Analysis(family, user:, goal_id:)        one per request
       → Scenario::Baseline                              the family's real figures
       → Scenario::Projection (per goal)                 month-by-month balances
@@ -25,6 +25,7 @@ ScenariosController (index, show, edit, update, compare, merge, create, destroy)
 Settings::ScenariosController (show, update)
   → families.scenario_cashflow_window_months   3, 6 or 12
   → families.scenario_baseline_annual_return   −50 to 100 (% a year)
+  → families.scenario_savings_category_ids     top-level categories that are savings
 ```
 
 ## Data model
@@ -42,7 +43,15 @@ Settings::ScenariosController (show, update)
   the past counts from 0.
 
 Lever kinds: `extra`, `salary`, `earner`, `pause`, `expense`, `loan`, `cut`,
-`sell` and `return`. Adding one means a `FIELDS` entry, an `ICONS` entry,
+`sell` and `return`.
+
+- `extra` and `expense` take a frequency: `weekly` (52/12 of the amount
+  each month), `monthly`, `yearly` (in the start month and every twelve
+  months after) or `once`.
+- A `loan` pays its amount out in the start month, as an income line, and any
+  down payment is spent then. `term` level payments start the month after.
+  `rate_period` is `monthly` or `yearly`; loans stored without one are
+  yearly. Monthly rates are 0–20 % and yearly rates 0–200 %. Adding one means a `FIELDS` entry, an `ICONS` entry,
 defaults in `Lever.build`, its effect in `Scenario::Cashflow` (or in
 `Scenario::Projection` for rate changes like `return`), the helper copy
 (`lever_summary`, `scenario_auto_name`), fields in `_lever_fields.html.erb`,
@@ -54,6 +63,14 @@ and locale keys under `scenarios.levers.kinds`.
 setting) through `IncomeStatement::CategoryNetting`. Monthly income and
 expenses are per-category averages, and net worth and assets come from
 `BalanceSheet`. Everything is in the family currency.
+
+Money put aside is savings, not spending. The savings categories (the
+family's `scenario_savings_category_ids`, the Investment Contributions
+category and the synthetic "Other investments") are left out of both
+`expense_categories` and `income_categories`, so `monthly_surplus`, shown
+as "Monthly savings", is income minus everything that isn't saving: cash
+left over plus purchases such as gold. A `cut` lever can't target a savings
+category.
 
 ## The projection
 
@@ -73,6 +90,10 @@ balance(m) = balance(m-1) × (1 + r/12) + goal pace + (scenario surplus(m) − b
   levers draws exactly on the baseline.
 - `reach` is the first month the balance meets the target, or nil within the
   horizon.
+- Nothing after a goal is reached matters. Chart lines stop at their reach
+  month (`ScenariosHelper#projection_series`), `x_max_for` ends at the last
+  reach, and the cash-flow chart and reference month stay before the
+  scenario's reach (`Analysis#months_until_reach`).
 
 `Scenario::Analysis` memoizes results per goal and lever set, and turns two
 reach months into a `Delta` (`sooner`, `later`, `same`, `not_reached`,
@@ -89,9 +110,10 @@ reach months into a `Delta` (`sooner`, `later`, `same`, `not_reached`,
   `effective_levers` rather than `scenario.lever_objects` whenever a number is
   computed.
 - **Reference month.** The stats, cash-flow lines and Sankey describe the
-  month the latest lever starts (`Analysis#reference_month`), so every change
-  is in effect. One-offs (a sale, a one-time expense, a loan's down payment)
-  land in that month only when they start in it.
+  month the latest lever takes lasting effect (`Lever#effect_offset`: its
+  start, or the first repayment for a loan), capped at the month before the
+  goal is reached (`Analysis#reference_month`). One-offs (a sale, a one-time
+  expense, a loan's payout) land in that month only when they fall in it.
 - **Sankey ids** start with `scenario_` so the shared `sankey-chart`
   controller doesn't link nodes to transaction filters.
 - **Number inputs** use `ScenariosHelper#input_number` (a dot decimal whatever
@@ -99,6 +121,9 @@ reach months into a `Delta` (`sooner`, `later`, `same`, `not_reached`,
 - **Live preview** in the builder is the standard auto-submit form: every
   change submits, `update` saves and redirects back to `edit`, and Turbo morphs
   the page. Invalid levers re-render `edit` with 422 and are not saved.
+- **Detail actions.** Edit, rename and delete sit in the header's
+  `DS::Menu`. Rename opens `rename.html.erb` in the modal frame and submits to
+  `update` with `done`, which redirects back to the detail page.
 - **Merge** copies every lever from the selected scenarios into a new one with
   fresh lever ids. The originals stay untouched.
 

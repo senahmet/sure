@@ -3,6 +3,12 @@
 # family's chosen window of full months, the baseline investment return, and
 # the assets a "sell an asset" change can pick from. All amounts are in the
 # family currency.
+#
+# Money put into savings is not spending: categories the family marks as
+# savings (plus investment contributions, which are transfers into its own
+# investment accounts) are left out of the expense lines, so the surplus is
+# what the household saves each month, whether as cash left over or as a
+# purchase like gold.
 class Scenario::Baseline
   CategoryFlow = Data.define(:key, :name, :color, :monthly)
   Asset = Data.define(:id, :name, :amount)
@@ -38,11 +44,18 @@ class Scenario::Baseline
   end
 
   def expense_categories
-    @expense_categories ||= category_flows(:expense)
+    @expense_categories ||= spending_flows.reject { |flow| savings_key?(flow.key) }
   end
 
+  # Spending in the savings categories, which counts toward the surplus.
+  def savings_categories
+    @savings_categories ||= spending_flows.select { |flow| savings_key?(flow.key) }
+  end
+
+  # Money coming back out of a savings category (selling gold, say) is
+  # savings drawn down, not income.
   def income_categories
-    @income_categories ||= category_flows(:income)
+    @income_categories ||= category_flows(:income).reject { |flow| savings_key?(flow.key) }
   end
 
   def monthly_income
@@ -53,8 +66,13 @@ class Scenario::Baseline
     @monthly_expenses ||= expense_categories.sum(&:monthly)
   end
 
+  # Average monthly savings: income minus everything that isn't saving.
   def monthly_surplus
     monthly_income - monthly_expenses
+  end
+
+  def monthly_set_aside
+    @monthly_set_aside ||= savings_categories.sum(&:monthly)
   end
 
   def savings_rate
@@ -93,6 +111,21 @@ class Scenario::Baseline
 
     def balance_sheet
       @balance_sheet ||= family.balance_sheet(user: user)
+    end
+
+    def spending_flows
+      @spending_flows ||= category_flows(:expense)
+    end
+
+    def savings_key?(key)
+      savings_keys.include?(key.to_s)
+    end
+
+    def savings_keys
+      @savings_keys ||= begin
+        contributions = family.categories.roots.where(name: Category.all_investment_contributions_names).pluck(:id)
+        (Array(family.scenario_savings_category_ids) + contributions).map(&:to_s).push("other_investments").to_set
+      end
     end
 
     def category_flows(side)

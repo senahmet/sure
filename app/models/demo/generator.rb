@@ -1587,7 +1587,8 @@ class Demo::Generator
           { "kind" => "salary", "pct" => 10, "start" => month.(6) }
         ] },
         { name: "New car", levers: [
-          { "kind" => "loan", "label" => "Car loan", "amount" => 28_000, "down" => 4_000, "rate" => 7, "term" => 60, "start" => month.(3) }
+          { "kind" => "expense", "label" => "Car", "amount" => 32_000, "freq" => "once", "start" => month.(3), "end" => "" },
+          { "kind" => "loan", "label" => "Car loan", "amount" => 28_000, "down" => 0, "rate" => 7, "rate_period" => "yearly", "term" => 60, "start" => month.(3) }
         ] }
       ]
 

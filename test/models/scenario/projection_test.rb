@@ -54,4 +54,13 @@ class Scenario::ProjectionTest < ActiveSupport::TestCase
     assert_equal 1_100, flows.income
     assert_equal [ 100 ], flows.income_lines.select(&:scenario).map(&:amount)
   end
+
+  test "a loan's money counts toward the goal when it arrives, then payments slow it" do
+    lever = Scenario::Lever.from_h("kind" => "loan", "amount" => 500, "rate" => 0, "rate_period" => "yearly", "term" => 10, "start" => "2026-12")
+    result = @projection.run([ lever ])
+
+    assert_equal 600, result.values[1]
+    assert_equal 650, result.values[2]
+    assert_equal 9, result.reach
+  end
 end

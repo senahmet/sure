@@ -3,7 +3,7 @@
 <%= content_for :page_title, name %>
 
 <div class="@container space-y-6 pb-6 lg:pb-12">
-  <%= render "scenarios/header", analysis: @analysis, title: name, back: scenarios_path(goal_id: @analysis.goal&.id), keep: { tab: @tab } %>
+  <%= render "scenarios/header", analysis: @analysis, title: name, back: scenarios_path(goal_id: @analysis.goal&.id), keep: { tab: @tab }, scenario: @scenario %>
 
   <% if @analysis.goal.nil? %>
     <%= render "scenarios/no_goals" %>
@@ -62,7 +62,8 @@
           <% when "projection" %>
             <%= t(".notes.projection", duration: duration_label(x_max)) %>
           <% when "cashflow" %>
-            <%= t(".notes.cashflow", count: Scenario::CashflowChart::MONTHS) %>
+            <% chart_months = Scenario::CashflowChart.new(@analysis, @scenario).months %>
+            <%= t(chart_months < Scenario::CashflowChart::MONTHS ? ".notes.cashflow_until_goal" : ".notes.cashflow", count: chart_months) %>
           <% else %>
             <%= t(".notes.sankey", month: month_label(reference, baseline)) %>
           <% end %>
@@ -96,21 +97,15 @@
 
     <div class="grid grid-cols-1 @4xl:grid-cols-2 gap-5 items-start">
       <section class="bg-container rounded-xl shadow-border-xs overflow-hidden">
-        <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 border-b border-primary">
+        <div class="px-5 py-3.5 border-b border-primary">
           <h2 class="text-sm font-medium text-primary"><%= t(".changes.title") %></h2>
-          <div class="flex items-center gap-2">
-            <%= render DS::Button.new(text: t(".changes.delete"), variant: :ghost, size: :sm, icon: "trash-2",
-                  href: scenario_path(@scenario, goal_id: goal.id), method: :delete,
-                  confirm: CustomConfirm.new(destructive: true, high_severity: true,
-                                             title: t(".confirm_delete.title"),
-                                             body: t(".confirm_delete.body", name: name),
-                                             btn_text: t(".confirm_delete.cta"))) %>
-            <%= render DS::Link.new(text: t(".changes.edit"), variant: :secondary, size: :sm, icon: "pencil",
-                  href: edit_scenario_path(@scenario, goal_id: goal.id)) %>
-          </div>
         </div>
         <% if @scenario.lever_objects.empty? %>
-          <p class="px-5 py-6 text-sm text-secondary"><%= t(".changes.empty") %></p>
+          <div class="px-5 py-6 flex flex-col items-start gap-3">
+            <p class="text-sm text-secondary"><%= t(".changes.empty") %></p>
+            <%= render DS::Link.new(text: t(".changes.add"), variant: :secondary, size: :sm, icon: "plus",
+                  href: edit_scenario_path(@scenario, goal_id: goal.id)) %>
+          </div>
         <% else %>
           <ul>
             <% @scenario.lever_objects.each do |lever| %>

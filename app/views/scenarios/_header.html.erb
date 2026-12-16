@@ -1,4 +1,4 @@
-<%# locals: (analysis:, title:, subtitle: nil, back: nil, keep: {}) %>
+<%# locals: (analysis:, title:, subtitle: nil, back: nil, keep: {}, scenario: nil) %>
 <header class="flex flex-wrap items-center justify-between gap-4">
   <div class="flex items-center gap-2 min-w-0">
     <% if back %>
@@ -15,7 +15,25 @@
     </div>
   </div>
 
-  <% if analysis.goals.size > 1 %>
-    <%= render "scenarios/goal_picker", analysis: analysis, keep: keep %>
+  <% if analysis.goals.size > 1 || scenario %>
+    <div class="flex items-center gap-2 ml-auto">
+      <% if analysis.goals.size > 1 %>
+        <%= render "scenarios/goal_picker", analysis: analysis, keep: keep %>
+      <% end %>
+      <% if scenario %>
+        <%= render DS::Menu.new(testid: "scenario-menu") do |menu| %>
+          <% menu.with_item(variant: "link", text: t("scenarios.header.edit"), icon: "pencil",
+                            href: edit_scenario_path(scenario, goal_id: analysis.goal&.id)) %>
+          <% menu.with_item(variant: "link", text: t("scenarios.header.rename"), icon: "text-cursor-input",
+                            href: rename_scenario_path(scenario, goal_id: analysis.goal&.id), data: { turbo_frame: :modal }) %>
+          <% menu.with_item(variant: "button", text: t("scenarios.header.delete"), icon: "trash-2",
+                            href: scenario_path(scenario, goal_id: analysis.goal&.id), method: :delete, destructive: true,
+                            confirm: CustomConfirm.new(destructive: true, high_severity: true,
+                                                       title: t("scenarios.show.confirm_delete.title"),
+                                                       body: t("scenarios.show.confirm_delete.body", name: title),
+                                                       btn_text: t("scenarios.show.confirm_delete.cta"))) %>
+        <% end %>
+      <% end %>
+    </div>
   <% end %>
 </header>

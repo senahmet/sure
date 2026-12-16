@@ -81,6 +81,26 @@ class ScenariosControllerTest < ActionDispatch::IntegrationTest
     assert_equal 500, @scenario.reload.lever_objects.first.amount
   end
 
+  test "rename opens a dialog and saves the name without the builder" do
+    get rename_scenario_url(@scenario)
+    assert_response :success
+
+    patch scenario_url(@scenario, goal_id: scenario_goal_id), params: { done: "1", scenario: { name: "Side gig" } }
+
+    assert_redirected_to scenario_url(@scenario, goal_id: scenario_goal_id)
+    assert_equal "Side gig", @scenario.reload.name
+  end
+
+  test "the detail page keeps edit, rename and delete in its menu" do
+    get scenario_url(@scenario)
+
+    assert_select "[data-testid='scenario-menu']" do
+      assert_select "a[href^='#{edit_scenario_path(@scenario)}']"
+      assert_select "a[href^='#{rename_scenario_path(@scenario)}']"
+      assert_select "form[action^='#{scenario_path(@scenario)}'] input[name='_method'][value='delete']"
+    end
+  end
+
   test "destroy removes the scenario" do
     assert_difference -> { Scenario.count }, -1 do
       delete scenario_url(@scenario)

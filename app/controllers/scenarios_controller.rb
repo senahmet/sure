@@ -1,6 +1,6 @@
 class ScenariosController < ApplicationController
   before_action :require_preview_features!
-  before_action :set_scenario, only: %i[show edit update destroy]
+  before_action :set_scenario, only: %i[show edit rename update destroy]
   before_action :set_analysis
 
   TABS = %w[projection cashflow sankey].freeze
@@ -24,6 +24,9 @@ class ScenariosController < ApplicationController
 
   def edit
     @breadcrumbs = scenario_breadcrumbs + [ [ helpers.scenario_name(@scenario, @analysis.baseline), nil ] ]
+  end
+
+  def rename
   end
 
   def update

@@ -42,7 +42,7 @@ module ScenariosHelper
     case lever.kind
     when "extra"
       label = lowercase_first(lever.label || t("scenarios.levers.kinds.extra.title"))
-      lever.once? ? t("scenarios.summary.extra_once", amount: amount, label: label) : t("scenarios.summary.extra_monthly", amount: amount, label: label)
+      t("scenarios.summary.extra_#{frequency_key(lever)}", amount: amount, label: label)
     when "salary"
       lever.pct.negative? ? t("scenarios.summary.salary_cut", pct: format_pct(lever.pct.abs)) : t("scenarios.summary.salary_raise", pct: format_pct(lever.pct))
     when "earner"
@@ -53,7 +53,7 @@ module ScenariosHelper
       length ? t("scenarios.summary.for_duration", text: base, duration: duration_label(length)) : base
     when "expense"
       label = lowercase_first(lever.label || t("scenarios.levers.kinds.expense.title"))
-      lever.once? ? t("scenarios.summary.expense_once", amount: amount, label: label) : t("scenarios.summary.expense_monthly", amount: amount, label: label)
+      t("scenarios.summary.expense_#{frequency_key(lever)}", amount: amount, label: label)
     when "cut"
       t("scenarios.summary.cut", pct: format_pct(lever.pct), category: baseline.expense_category(lever.category_id)&.name || t("scenarios.levers.spending"))
     when "sell"
@@ -89,7 +89,13 @@ module ScenariosHelper
     impact = analysis.lever_impact(lever)
     sign = impact.negative? ? "−" : "+"
     amount = "#{sign}#{format_money(Money.new(impact.abs, analysis.baseline.currency), precision: 0)}"
-    lever.once? ? amount : t("scenarios.impact.monthly", amount: amount)
+    if lever.once?
+      amount
+    elsif lever.field?("freq") && lever.frequency == "yearly"
+      t("scenarios.impact.yearly", amount: amount)
+    else
+      t("scenarios.impact.monthly", amount: amount)
+    end
   end
 
   def lever_impact_class(lever, analysis)
@@ -152,18 +158,25 @@ module ScenariosHelper
     trim_number(value.to_d)
   end
 
+  def lever_rate_range(lever)
+    return Scenario::Lever::LOAN_RATE_RANGES[lever.rate_period] if lever.kind == "loan"
+
+    Scenario::Lever::RANGES.dig(lever.kind, "rate")
+  end
+
   # Number inputs need a dot decimal whatever the locale.
   def input_number(value)
     value = value.to_d
     value.frac.zero? ? value.to_i : value.to_f
   end
 
-  # Series data for the scenario projection chart controller.
+  # Series data for the scenario projection chart controller. Each line stops
+  # at the month it reaches the goal.
   def projection_series(analysis, scenarios_with_results, goal = analysis.goal)
     base = analysis.baseline_result(goal)
-    [ { id: "baseline", name: t("scenarios.baseline"), color: "baseline", values: base.values.map(&:to_f), reach: base.reach, dashed: true } ] +
+    [ { id: "baseline", name: t("scenarios.baseline"), color: "baseline", values: values_until_reach(base), reach: base.reach, dashed: true } ] +
       scenarios_with_results.map do |scenario, result|
-        { id: scenario.id, name: scenario_name(scenario, analysis.baseline), color: scenario.color, values: result.values.map(&:to_f), reach: result.reach }
+        { id: scenario.id, name: scenario_name(scenario, analysis.baseline), color: scenario.color, values: values_until_reach(result), reach: result.reach }
       end
   end
 
@@ -179,6 +192,15 @@ module ScenariosHelper
   end
 
   private
+    def values_until_reach(result)
+      values = result.reach ? result.values.first(result.reach + 1) : result.values
+      values.map(&:to_f)
+    end
+
+    def frequency_key(lever)
+      lever.once? ? "once" : lever.frequency
+    end
+
     def pause_length(lever)
       first = Scenario::Lever.month_offset(lever.start)
       last = Scenario::Lever.month_offset(lever.end_month)
@@ -190,7 +212,7 @@ module ScenariosHelper
       case lever.kind
       when "extra"
         label = lever.label || t("scenarios.levers.kinds.extra.title")
-        lever.once? ? t("scenarios.names.extra_once", label: upcase_first(label), amount: amount) : t("scenarios.names.extra_monthly", label: upcase_first(label), amount: amount)
+        t("scenarios.names.extra_#{frequency_key(lever)}", label: upcase_first(label), amount: amount)
       when "salary"
         name = lever.pct.negative? ? t("scenarios.names.salary_cut", pct: format_pct(lever.pct.abs)) : t("scenarios.names.salary_raise", pct: format_pct(lever.pct))
         lever.start.present? ? t("scenarios.names.in_month", text: name, month: month_label(lever.start_offset(today: baseline.today), baseline)) : name
@@ -200,7 +222,7 @@ module ScenariosHelper
         length ? t("scenarios.names.pause_for", duration: duration_label(length)) : t("scenarios.names.pause")
       when "expense"
         label = upcase_first(lever.label || t("scenarios.levers.kinds.expense.title"))
-        lever.once? ? t("scenarios.names.expense_once", label: label, amount: amount) : t("scenarios.names.expense_monthly", label: label, amount: amount)
+        t("scenarios.names.expense_#{frequency_key(lever)}", label: label, amount: amount)
       when "sell" then t("scenarios.names.sell", name: baseline.asset(lever.account_id)&.name || t("scenarios.cashflow.asset"))
       when "loan" then t("scenarios.names.loan", label: upcase_first(lever.label || t("scenarios.levers.defaults.loan_label")), amount: amount)
       when "return" then t("scenarios.names.return", rate: format_pct(lever.rate))

@@ -7,7 +7,8 @@
 # current one, so `start_offset` 0 means "this month".
 class Scenario::Lever
   KINDS = %w[extra salary earner pause expense loan cut sell return].freeze
-  FREQUENCIES = %w[monthly once].freeze
+  FREQUENCIES = %w[weekly monthly yearly once].freeze
+  RATE_PERIODS = %w[monthly yearly].freeze
 
   FIELDS = {
     "extra" => %w[label amount freq start end],
@@ -15,7 +16,7 @@ class Scenario::Lever
     "earner" => %w[name amount start end],
     "pause" => %w[pct start end],
     "expense" => %w[label amount freq start end],
-    "loan" => %w[label amount down rate term start],
+    "loan" => %w[label amount down rate rate_period term start],
     "cut" => %w[category_id pct start end],
     "sell" => %w[account_id amount start],
     "return" => %w[rate start]
@@ -43,8 +44,10 @@ class Scenario::Lever
     "pause" => { "pct" => 0..100 },
     "cut" => { "pct" => 0..100 },
     "return" => { "rate" => -50..100 },
-    "loan" => { "rate" => 0..200, "term" => 1..600 }
+    "loan" => { "term" => 1..600 }
   }.freeze
+
+  LOAN_RATE_RANGES = { "monthly" => 0..20, "yearly" => 0..200 }.freeze
 
   attr_reader :attributes
 
@@ -67,7 +70,7 @@ class Scenario::Lever
     when "earner" then { "name" => I18n.t("scenarios.levers.defaults.earner_name"), "amount" => rounded(income * 0.5), "start" => later, "end" => "" }
     when "pause" then { "pct" => 100, "start" => later, "end" => month_key(today + 11.months) }
     when "expense" then { "label" => I18n.t("scenarios.levers.defaults.expense_label"), "amount" => rounded(income * 0.1), "freq" => "monthly", "start" => soon, "end" => "" }
-    when "loan" then { "label" => I18n.t("scenarios.levers.defaults.loan_label"), "amount" => rounded(income * 6), "down" => rounded(income * 2), "rate" => 10, "term" => 36, "start" => later }
+    when "loan" then { "label" => I18n.t("scenarios.levers.defaults.loan_label"), "amount" => rounded(income * 6), "down" => 0, "rate" => 3, "rate_period" => "monthly", "term" => 36, "start" => later }
     when "cut" then { "category_id" => baseline.expense_categories.first&.key.to_s, "pct" => 20, "start" => soon, "end" => "" }
     when "sell"
       account = baseline.asset_accounts.first
@@ -158,6 +161,15 @@ class Scenario::Lever
     attributes["freq"].presence || "monthly"
   end
 
+  # Loans saved before the rate period existed used a yearly rate.
+  def rate_period
+    attributes["rate_period"].presence || "yearly"
+  end
+
+  def monthly_rate
+    rate_period == "monthly" ? rate / 100 : rate / 1200
+  end
+
   def start_offset(today: Date.current)
     [ self.class.month_offset(start, today: today) || 0, 0 ].max
   end
@@ -174,18 +186,29 @@ class Scenario::Lever
   end
 
   # Cash this lever adds (income kinds) or spends (expense kinds) in `month`.
+  # Weekly amounts are spread evenly over the months; a yearly one lands in
+  # the start month and every twelve months after it.
   def amount_at(month, today: Date.current)
-    if once?
-      month == start_offset(today: today) ? amount : 0
-    else
-      active?(month, today: today) ? amount : 0
+    first = start_offset(today: today)
+    return (month == first ? amount : 0) if once?
+    return 0 unless active?(month, today: today)
+
+    case frequency
+    when "weekly" then amount * 52 / 12
+    when "yearly" then ((month - first) % 12).zero? ? amount : 0
+    else amount
     end
+  end
+
+  # First month the lever's lasting effect applies. A loan's money arrives
+  # in its start month and the payments begin the month after.
+  def effect_offset(today: Date.current)
+    start_offset(today: today) + (kind == "loan" ? 1 : 0)
   end
 
   # Level monthly payment on an amortizing loan.
   def loan_payment
     principal = amount
-    monthly_rate = rate / 1200
     return principal / term if monthly_rate.zero?
 
     principal * monthly_rate / (1 - (1 + monthly_rate)**-term)
@@ -196,15 +219,18 @@ class Scenario::Lever
   end
 
   def loan_payoff_offset(today: Date.current)
-    start_offset(today: today) + term - 1
+    start_offset(today: today) + term
   end
 
-  # Down payment in the first month, then `term` level payments.
+  # The loan pays out in its start month, when any down payment is also
+  # spent, then `term` level payments follow, the first a month later.
   def loan_at(month, today: Date.current)
     elapsed = month - start_offset(today: today)
-    down_payment = elapsed.zero? ? down : 0
-    payment = elapsed >= 0 && elapsed < term ? loan_payment : 0
-    { down: down_payment, payment: payment }
+    {
+      proceeds: elapsed.zero? ? amount : 0,
+      down: elapsed.zero? ? down : 0,
+      payment: elapsed.between?(1, term) ? loan_payment : 0
+    }
   end
 
   def errors
@@ -215,6 +241,10 @@ class Scenario::Lever
     errors << :end if field?("end") && start.present? && end_month.present? && end_month < start
     errors << :pause_end if kind == "pause" && end_month.blank?
     errors << :freq if field?("freq") && !FREQUENCIES.include?(frequency)
+    if kind == "loan"
+      errors << :rate_period unless RATE_PERIODS.include?(rate_period)
+      errors << :rate unless LOAN_RATE_RANGES.fetch(rate_period, LOAN_RATE_RANGES["yearly"]).cover?(rate)
+    end
     %w[amount down].each { |field| errors << field.to_sym if field?(field) && attributes[field].to_d.negative? }
     RANGES.fetch(kind, {}).each do |field, range|
       errors << field.to_sym unless range.cover?(attributes[field].to_d)

@@ -31,6 +31,20 @@ class Settings::ScenariosControllerTest < ActionDispatch::IntegrationTest
     assert_equal 7.5, family.scenario_baseline_annual_return
   end
 
+  test "an admin picks the savings categories, limited to the family's own top-level ones" do
+    family = @user.family
+    foreign = families(:empty).categories.create!(name: "Foreign savings", color: "#10A861", lucide_icon: "piggy-bank")
+
+    patch settings_scenarios_url, params: { family: { scenario_savings_category_ids: [ "", categories(:food_and_drink).id, categories(:subcategory).id, foreign.id ] } }
+
+    assert_redirected_to settings_scenarios_url
+    assert_equal [ categories(:food_and_drink).id ], family.reload.scenario_savings_category_ids
+
+    patch settings_scenarios_url, params: { family: { scenario_savings_category_ids: [ "" ] } }
+
+    assert_equal [], family.reload.scenario_savings_category_ids
+  end
+
   test "rejects an unsupported window" do
     patch settings_scenarios_url, params: { family: { scenario_cashflow_window_months: 5 } }
 

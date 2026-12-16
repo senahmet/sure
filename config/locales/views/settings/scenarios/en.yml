@@ -15,6 +15,9 @@ en:
         return_title: Baseline annual return
         return_description: Yearly growth on goal balances when a scenario doesn't set its own.
         return_label: Return (%)
+        savings_title: Savings categories
+        savings_description: Spending in these categories is money you put aside, like buying gold or topping up a savings account, so it counts as savings instead of spending. Investment contributions always count.
+        savings_empty: You have no categories yet.
       update:
         admin_only: Only a family admin can change scenario settings.
         saved: Scenario settings saved.

@@ -20,4 +20,21 @@ class Scenario::AnalysisTest < ActiveSupport::TestCase
     assert_equal @analysis.cashflow(scenario, 3).surplus,
                  Scenario::Cashflow.new(@analysis.baseline, [ scenario.lever_objects.first ], 3).surplus
   end
+
+  test "charts end at the last month a line reaches the goal" do
+    assert_equal 6, @analysis.x_max_for([ 2, 4 ])
+    assert_equal 21, @analysis.x_max_for([ 10, 20 ])
+    assert_equal Scenario::Projection::HORIZON_MONTHS, @analysis.x_max_for([ 10, nil ])
+  end
+
+  test "stats describe a month before the goal is reached" do
+    scenario = @family.scenarios.new(color: "#2E90FA", levers: [
+      { "id" => "late", "kind" => "extra", "amount" => 100, "freq" => "monthly", "start" => 12.months.from_now.strftime("%Y-%m") }
+    ])
+    goal = stub(id: "goal")
+    @analysis.stubs(:scenario_result).with(scenario, goal).returns(Scenario::Projection::Result.new(values: [], reach: 5, target: 1))
+
+    assert_equal 5, @analysis.months_until_reach(scenario, goal)
+    assert_equal 4, @analysis.reference_month(scenario, goal)
+  end
 end

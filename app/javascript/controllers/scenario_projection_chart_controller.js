@@ -335,14 +335,20 @@ export default class extends Controller {
         const hx = x(month);
         scrubber.style("display", null);
         scrubber.select("line").attr("x1", hx).attr("x2", hx);
+        // A line ends at the month it reaches the goal.
+        const hasValue = (s) => s.values[month] !== undefined;
         series.forEach((s, i) => {
-          dots[i].attr("cx", hx).attr("cy", y(s.values[month] ?? 0));
+          dots[i]
+            .style("display", hasValue(s) ? null : "none")
+            .attr("cx", hx)
+            .attr("cy", y(s.values[month] ?? 0));
         });
 
         const rows = series
+          .filter(hasValue)
           .map(
             (s) =>
-              `<div class="flex items-center gap-2"><span class="inline-block w-2 h-2 rounded-full" style="background-color:${colorOf(s)}"></span><span class="text-secondary flex-1 whitespace-nowrap">${this._escape(s.name)}</span><span class="${CHART_TOOLTIP_VALUE_CLASSES}">${this._money(s.values[month] ?? 0, data.currency)}</span></div>`,
+              `<div class="flex items-center gap-2"><span class="inline-block w-2 h-2 rounded-full" style="background-color:${colorOf(s)}"></span><span class="text-secondary flex-1 whitespace-nowrap">${this._escape(s.name)}</span><span class="${CHART_TOOLTIP_VALUE_CLASSES}">${this._money(s.values[month], data.currency)}</span></div>`,
           )
           .join("");
         this._tooltip.innerHTML = `<div class="${CHART_TOOLTIP_CONTEXT_CLASSES}">${this._monthLabel(data.start, month)}</div><div class="flex flex-col gap-1 min-w-44">${rows}<div class="flex items-center gap-2"><span class="inline-block w-2 h-2 rounded-full" style="background-color:${colors.textSecondary}"></span><span class="text-secondary flex-1">${this._escape(data.goal_label)}</span><span class="${CHART_TOOLTIP_VALUE_CLASSES}">${this._money(target, data.currency)}</span></div></div>`;

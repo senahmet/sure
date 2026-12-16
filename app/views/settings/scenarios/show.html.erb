@@ -40,5 +40,31 @@
               data: { auto_submit_form_target: "auto" } %>
       </div>
     <% end %>
+
+    <%= styled_form_with model: @family, url: settings_scenarios_path, method: :patch,
+          class: "space-y-3 border-t border-primary pt-4",
+          data: { controller: "auto-submit-form", auto_submit_form_trigger_event_value: "change" } do |form| %>
+      <div class="text-sm space-y-1">
+        <p class="text-primary font-medium" id="scenario_savings_label"><%= t(".savings_title") %></p>
+        <p class="text-secondary"><%= t(".savings_description") %></p>
+      </div>
+      <%= hidden_field_tag "family[scenario_savings_category_ids][]", "", id: nil %>
+      <% if @savings_candidates.any? %>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-labelledby="scenario_savings_label">
+          <% @savings_candidates.each do |category| %>
+            <label class="flex items-center gap-2 text-sm text-primary">
+              <%= check_box_tag "family[scenario_savings_category_ids][]", category.id,
+                    @family.scenario_savings_category_ids.include?(category.id),
+                    id: dom_id(category, :scenario_savings), disabled: !admin,
+                    class: "checkbox checkbox--light", data: { auto_submit_form_target: "auto" } %>
+              <span class="w-2 h-2 rounded-full shrink-0" style="background-color: <%= category.color %>"></span>
+              <span class="truncate"><%= category.name %></span>
+            </label>
+          <% end %>
+        </div>
+      <% else %>
+        <p class="text-sm text-subdued"><%= t(".savings_empty") %></p>
+      <% end %>
+    <% end %>
   </div>
 <% end %>

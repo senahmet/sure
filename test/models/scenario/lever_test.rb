@@ -30,12 +30,41 @@ class Scenario::LeverTest < ActiveSupport::TestCase
     assert_equal [ 0, 0, 100, 0 ], (0..3).map { |month| lever.amount_at(month, today: @today) }
   end
 
-  test "loan payment amortizes the principal" do
-    lever = Scenario::Lever.from_h("kind" => "loan", "amount" => 12_000, "rate" => 12, "term" => 12, "down" => 1_000, "start" => "2027-01")
+  test "a weekly lever adds its monthly equivalent" do
+    lever = Scenario::Lever.from_h("kind" => "extra", "amount" => 120, "freq" => "weekly", "start" => "2027-01")
+
+    assert_equal [ 0, 520, 520 ], (0..2).map { |month| lever.amount_at(month, today: @today) }
+  end
+
+  test "a yearly lever pays in its start month and every twelve months after" do
+    lever = Scenario::Lever.from_h("kind" => "extra", "amount" => 1_000, "freq" => "yearly", "start" => "2027-01", "end" => "2028-06")
+
+    paid = (0..30).select { |month| lever.amount_at(month, today: @today).positive? }
+    assert_equal [ 1, 13 ], paid
+  end
+
+  test "a loan pays out in its start month and is repaid from the next" do
+    lever = Scenario::Lever.from_h("kind" => "loan", "amount" => 12_000, "rate" => 12, "rate_period" => "yearly", "term" => 12, "down" => 1_000, "start" => "2027-01")
 
     assert_in_delta 1066.19, lever.loan_payment, 0.01
-    assert_equal({ down: 1_000, payment: lever.loan_payment }, lever.loan_at(1, today: @today))
-    assert_equal 0, lever.loan_at(13, today: @today)[:payment]
+    assert_equal({ proceeds: 12_000, down: 1_000, payment: 0 }, lever.loan_at(1, today: @today))
+    assert_equal({ proceeds: 0, down: 0, payment: lever.loan_payment }, lever.loan_at(2, today: @today))
+    assert_equal lever.loan_payment, lever.loan_at(13, today: @today)[:payment]
+    assert_equal 0, lever.loan_at(14, today: @today)[:payment]
+    assert_equal 13, lever.loan_payoff_offset(today: @today)
+    assert_equal 2, lever.effect_offset(today: @today)
+  end
+
+  test "a monthly loan rate is used as is" do
+    lever = Scenario::Lever.from_h("kind" => "loan", "amount" => 2_000_000, "rate" => 3.95, "rate_period" => "monthly", "term" => 180)
+
+    assert_in_delta 79_075, lever.loan_payment, 5
+    assert lever.valid?
+    assert_includes Scenario::Lever.from_h("kind" => "loan", "amount" => 1, "rate" => 25, "rate_period" => "monthly", "term" => 12).errors, :rate
+  end
+
+  test "a loan saved without a rate period keeps its yearly rate" do
+    assert_equal "yearly", Scenario::Lever.from_h("kind" => "loan", "rate" => 12).rate_period
   end
 
   test "an interest-free loan splits the principal evenly" do

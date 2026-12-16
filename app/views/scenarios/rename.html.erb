@@ -1,0 +1,13 @@
+<%= render DS::Dialog.new do |dialog| %>
+  <% dialog.with_header(title: t(".title")) %>
+  <% dialog.with_body do %>
+    <%= styled_form_with model: @scenario, url: scenario_path(@scenario, goal_id: @analysis.goal&.id), method: :patch,
+          class: "space-y-4", data: { turbo_frame: "_top" } do |form| %>
+      <%= hidden_field_tag :done, "1", id: nil %>
+      <%= form.text_field :name, label: t("scenarios.edit.name"), placeholder: scenario_auto_name(@scenario, @analysis.baseline),
+            maxlength: 120, autofocus: true %>
+      <p class="text-xs text-secondary"><%= t(".hint") %></p>
+      <%= form.submit t(".save") %>
+    <% end %>
+  <% end %>
+<% end %>

@@ -5,6 +5,9 @@ en:
     baseline: Baseline
     header:
       back: Back
+      edit: Edit
+      rename: Rename
+      delete: Delete
       goal_picker: "Goal: %{goal}"
     chart:
       goal: Goal
@@ -19,7 +22,7 @@ en:
         label: Your baseline
         income: Monthly income
         spending: Monthly spending
-        surplus: Monthly surplus
+        surplus: Monthly savings
         net_worth: Net worth
         window:
           one: 1-month average
@@ -65,7 +68,7 @@ en:
       not_within: not within %{years} years
       chart_label: Projected balance for %{goal}
       stats:
-        surplus: Monthly surplus
+        surplus: Monthly savings
         vs_baseline: "%{amount} vs baseline"
         time_to_goal: Time to goal
         baseline_duration: Baseline %{duration}
@@ -81,14 +84,16 @@ en:
         cashflow:
           one: Monthly income and spending, next month
           other: Monthly income and spending, next %{count} months
+        cashflow_until_goal:
+          one: Monthly income and spending until you reach the goal next month
+          other: Monthly income and spending for the %{count} months until you reach the goal
         sankey: Monthly flow in %{month}, with every change active
       cashflow:
         income: Income
         spending: Spending
       changes:
         title: Changes in this scenario
-        delete: Delete
-        edit: Edit
+        add: Add a change
         empty: No changes yet. Add one to see its effect.
         left_out: Left out
         left_out_hint: Its account or category is gone. Edit the scenario to fix it.
@@ -115,8 +120,12 @@ en:
       delete: Delete scenario
       done: Done
       preview: Live preview · %{goal}
-      surplus_change: Monthly surplus change
+      surplus_change: Monthly savings change
       baseline_eta: Baseline
+    rename:
+      title: Rename scenario
+      hint: Leave it empty to name the scenario from its changes.
+      save: Save
     compare:
       title: Compare scenarios
       subtitle:
@@ -193,12 +202,18 @@ en:
         pause: Income lost (%)
       rate:
         return: Annual return (%)
-        loan: Interest, yearly (%)
-      down: Down payment from savings (%{currency})
+        loan: Interest (%)
+      down: Down payment from savings (%{currency}, optional)
+      rate_period:
+        label: Rate per
+        monthly: Month
+        yearly: Year
       term: Term (months)
       frequency:
         label: Frequency
+        weekly: Weekly
         monthly: Monthly
+        yearly: Yearly
         once: One-off
       when: When
       start: Starts
@@ -218,22 +233,26 @@ en:
         down: The down payment can't be negative.
         pct: The percentage is out of range.
         rate: The rate is out of range.
+        rate_period: Pick whether the rate is monthly or yearly.
         term: The term must be between 1 and 600 months.
     cashflow:
       raise: Raise
       down_payment: "%{name} down payment"
-      loan_payment: "%{name} loan"
+      loan_payment: "%{name} loan payment"
+      loan_proceeds: "%{name} loan"
       sale: Sale of %{name}
       asset: asset
     sankey:
       cash_flow: Cash Flow
-      surplus: Surplus
+      surplus: Savings
       shortfall: Shortfall
     names:
       new: New scenario
       two: "%{first} + %{second}"
       more: "%{first} + %{count} more"
+      extra_weekly: "%{label} %{amount}/wk"
       extra_monthly: "%{label} %{amount}/mo"
+      extra_yearly: "%{label} %{amount}/yr"
       extra_once: "%{label} of %{amount}"
       salary_raise: "%{pct}% raise"
       salary_cut: "%{pct}% pay cut"
@@ -241,7 +260,9 @@ en:
       earner: "%{name} earns %{amount}/mo"
       pause: Income pause
       pause_for: "%{duration} income pause"
+      expense_weekly: "%{label} %{amount}/wk"
       expense_monthly: "%{label} %{amount}/mo"
+      expense_yearly: "%{label} %{amount}/yr"
       expense_once: "%{label} %{amount}"
       cut_one: Cut %{category} %{pct}%
       cut_many: Cut %{categories}
@@ -249,7 +270,9 @@ en:
       loan: "%{label} loan %{amount}"
       return: "%{rate}% yearly return"
     summary:
+      extra_weekly: "+%{amount}/wk %{label}"
       extra_monthly: "+%{amount}/mo %{label}"
+      extra_yearly: "+%{amount}/yr %{label}"
       extra_once: "%{amount} %{label}, one-off"
       salary_raise: "+%{pct}% salary"
       salary_cut: "−%{pct}% salary"
@@ -257,7 +280,9 @@ en:
       pause_full: No salary
       pause_partial: "−%{pct}% salary"
       for_duration: "%{text} for %{duration}"
+      expense_weekly: "−%{amount}/wk %{label}"
       expense_monthly: "−%{amount}/mo %{label}"
+      expense_yearly: "−%{amount}/yr %{label}"
       expense_once: "%{amount} %{label}, one-off"
       cut: "−%{pct}% %{category}"
       sell: Sell %{name} · %{amount}
@@ -273,6 +298,7 @@ en:
         other: "%{start} – %{finish} · %{count} payments"
     impact:
       monthly: "%{amount}/mo"
+      yearly: "%{amount}/yr"
       rate: "%{rate}% / yr"
     delta:
       sooner: "%{duration} sooner"

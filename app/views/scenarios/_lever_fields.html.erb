@@ -50,7 +50,13 @@
     <% end %>
     <% if lever.field?("rate") %>
       <%= lf.number_field :rate, value: input_number(lever.rate), label: t("scenarios.lever_fields.rate.#{lever.kind}"),
-            step: "any", min: Scenario::Lever::RANGES.dig(lever.kind, "rate")&.min, max: Scenario::Lever::RANGES.dig(lever.kind, "rate")&.max, data: auto %>
+            step: "any", min: lever_rate_range(lever)&.min, max: lever_rate_range(lever)&.max, data: auto %>
+    <% end %>
+    <% if lever.field?("rate_period") %>
+      <%= lf.select :rate_period,
+            Scenario::Lever::RATE_PERIODS.map { |period| [ t("scenarios.lever_fields.rate_period.#{period}"), period ] },
+            { label: t("scenarios.lever_fields.rate_period.label"), selected: lever.rate_period },
+            { data: auto } %>
     <% end %>
     <% if lever.field?("down") %>
       <%= lf.number_field :down, value: input_number(lever.down), label: t("scenarios.lever_fields.down", currency: currency), min: 0, step: "any",

@@ -55,6 +55,24 @@ class ScenariosTest < ApplicationSystemTestCase
     end
   end
 
+  test "the detail menu renames a scenario in place" do
+    scenario = scenarios(:freelance)
+    visit scenario_path(scenario)
+
+    within("[data-testid='scenario-menu']") do
+      find("button[aria-haspopup='menu']").click
+      click_on I18n.t("scenarios.header.rename")
+    end
+    within("dialog") do
+      fill_in I18n.t("scenarios.edit.name"), with: "Weekend gigs"
+      click_on I18n.t("scenarios.rename.save")
+    end
+
+    assert_selector "h1", text: "Weekend gigs"
+    assert_current_path(/\/scenarios\/#{scenario.id}/)
+    assert_equal "Weekend gigs", scenario.reload.name
+  end
+
   test "the goal menu switches which goal the page projects" do
     goal = goals(:emergency_fund)
     visit scenarios_path

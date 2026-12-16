@@ -80,6 +80,7 @@ class Scenario::Cashflow
         when "extra" then lever.amount_at(month, today: baseline.today)
         when "earner" then lever.active?(month, today: baseline.today) ? lever.amount : 0
         when "sell" then lever.amount_at(month, today: baseline.today)
+        when "loan" then lever.loan_at(month, today: baseline.today)[:proceeds]
         else 0
         end
         Line.new(name: income_name(lever), amount: amount, scenario: true) if amount.positive?
@@ -106,6 +107,7 @@ class Scenario::Cashflow
       when "extra" then lever.label || I18n.t("scenarios.levers.kinds.extra.title")
       when "earner" then lever.name || I18n.t("scenarios.levers.kinds.earner.title")
       when "sell" then I18n.t("scenarios.cashflow.sale", name: baseline.asset(lever.account_id)&.name || I18n.t("scenarios.cashflow.asset"))
+      when "loan" then I18n.t("scenarios.cashflow.loan_proceeds", name: lever.label || I18n.t("scenarios.levers.defaults.loan_label"))
       end
     end
 end

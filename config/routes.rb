@@ -528,6 +528,8 @@ Rails.application.routes.draw do
   end
 
   resources :scenarios, except: :new do
+    get :rename, on: :member
+
     collection do
       get :compare
       post :merge
