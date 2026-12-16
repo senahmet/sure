@@ -100,6 +100,15 @@ class Scenario::Baseline
     asset_accounts.find { |asset| asset.id.to_s == id.to_s }
   end
 
+  # Goals a scenario can be projected against, and that a loan can buy.
+  def goals
+    @goals ||= Scenario::Projection.eligible_goals(Goal.active_prepared_for(family))
+  end
+
+  def goal(id)
+    goals.find { |goal| goal.id.to_s == id.to_s }
+  end
+
   def expense_category(key)
     expense_categories.find { |category| category.key.to_s == key.to_s }
   end

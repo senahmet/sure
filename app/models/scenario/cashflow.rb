@@ -5,12 +5,16 @@
 class Scenario::Cashflow
   Line = Data.define(:name, :amount, :scenario)
 
-  attr_reader :baseline, :levers, :month
+  attr_reader :baseline, :levers, :month, :goal
 
-  def initialize(baseline, levers, month)
+  # With `goal`, the month as that goal's projection sees it: repayments of a
+  # loan that buys this goal are left out, since they only start once the
+  # goal has been bought.
+  def initialize(baseline, levers, month, goal: nil)
     @baseline = baseline
     @levers = levers
     @month = month
+    @goal = goal
   end
 
   # Baseline income lines scaled by any salary change and pause. A raise is
@@ -80,7 +84,7 @@ class Scenario::Cashflow
         when "extra" then lever.amount_at(month, today: baseline.today)
         when "earner" then lever.active?(month, today: baseline.today) ? lever.amount : 0
         when "sell" then lever.amount_at(month, today: baseline.today)
-        when "loan" then lever.loan_at(month, today: baseline.today)[:proceeds]
+        when "loan" then lever.funds_goal? ? 0 : lever.loan_at(month, today: baseline.today)[:proceeds]
         else 0
         end
         Line.new(name: income_name(lever), amount: amount, scenario: true) if amount.positive?
@@ -96,8 +100,8 @@ class Scenario::Cashflow
         when "loan"
           loan = lever.loan_at(month, today: baseline.today)
           loan_name = lever.label || I18n.t("scenarios.levers.defaults.loan_label")
-          lines << Line.new(name: I18n.t("scenarios.cashflow.down_payment", name: loan_name), amount: loan[:down], scenario: true) if loan[:down].positive?
-          lines << Line.new(name: I18n.t("scenarios.cashflow.loan_payment", name: loan_name), amount: loan[:payment], scenario: true) if loan[:payment].positive?
+          lines << Line.new(name: I18n.t("scenarios.cashflow.down_payment", name: loan_name), amount: loan[:down], scenario: true) if loan[:down].positive? && !lever.funds_goal?
+          lines << Line.new(name: I18n.t("scenarios.cashflow.loan_payment", name: loan_name), amount: loan[:payment], scenario: true) if loan[:payment].positive? && !(goal && lever.funds_goal?(goal))
         end
       end
     end

@@ -74,6 +74,21 @@ class ScenariosControllerTest < ActionDispatch::IntegrationTest
     assert_equal %w[return], @scenario.reload.lever_objects.map(&:kind)
   end
 
+  test "a loan can be tied to a goal in the builder" do
+    goal_id = scenario_goal_id
+    @scenario.update!(levers: @scenario.levers + [ { "id" => "home", "kind" => "loan", "amount" => 2_000, "rate" => 3, "rate_period" => "monthly", "term" => 120, "start" => 3.months.from_now.strftime("%Y-%m") } ])
+
+    patch scenario_url(@scenario), params: { scenario: { levers: { "home" => { goal_id: goal_id } } } }
+
+    assert_equal goal_id.to_s, @scenario.reload.lever_objects.last.goal_id
+    get edit_scenario_url(@scenario)
+    assert_response :success
+    assert_select "select[name='scenario[levers][home][goal_id]'] option[selected][value='#{goal_id}']"
+    assert_select "input[name='scenario[levers][home][down]']", count: 0
+    get scenario_url(@scenario)
+    assert_response :success
+  end
+
   test "update re-renders the builder for an invalid lever" do
     patch scenario_url(@scenario), params: { scenario: { levers: { "lv1" => { amount: "-5" } } } }
 

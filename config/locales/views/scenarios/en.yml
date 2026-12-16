@@ -96,7 +96,7 @@ en:
         add: Add a change
         empty: No changes yet. Add one to see its effect.
         left_out: Left out
-        left_out_hint: Its account or category is gone. Edit the scenario to fix it.
+        left_out_hint: Its account, category or goal is gone. Edit the scenario to fix it.
       confirm_delete:
         title: Delete this scenario?
         body: "\"%{name}\" and its changes will be removed. Your goals and accounts are not affected."
@@ -182,12 +182,17 @@ en:
       missing:
         sell: This account is no longer one of your assets, so this change is left out. Pick another account or remove the change.
         cut: This category has no spending in your baseline any more, so this change is left out. Pick another category or remove the change.
+        loan: The goal this loan was for is gone or no longer has a target, so this change is left out. Pick another goal or remove the change.
       label: What
       label_hint:
         extra: e.g. Freelance
         expense: e.g. Childcare
         loan: e.g. Car
       who: Who
+      goal:
+        label: To buy
+        none: Nothing (cash for anything)
+        hint: The loan counts toward %{goal} in full in the month you take it out, and your savings cover the rest. Repayments start after the purchase, so they don't slow this goal.
       asset: Asset in Sure
       category: Category
       category_option: "%{name} · %{amount}/mo"
@@ -287,6 +292,7 @@ en:
       cut: "−%{pct}% %{category}"
       sell: Sell %{name} · %{amount}
       loan: "%{amount} %{label} loan · %{payment}/mo"
+      loan_for_goal: "%{amount} %{label} loan for %{goal} · %{payment}/mo"
       return: "%{rate}%/yr return"
     when:
       now: Now

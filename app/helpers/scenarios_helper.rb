@@ -59,7 +59,13 @@ module ScenariosHelper
     when "sell"
       t("scenarios.summary.sell", name: baseline.asset(lever.account_id)&.name || t("scenarios.cashflow.asset"), amount: amount)
     when "loan"
-      t("scenarios.summary.loan", amount: amount, label: lowercase_first(lever.label || t("scenarios.levers.defaults.loan_label")), payment: compact_money(lever.loan_payment, baseline))
+      label = lowercase_first(lever.label || t("scenarios.levers.defaults.loan_label"))
+      goal = lever.funds_goal? && baseline.goal(lever.goal_id)
+      if goal
+        t("scenarios.summary.loan_for_goal", amount: amount, label: label, goal: goal.name, payment: compact_money(lever.loan_payment, baseline))
+      else
+        t("scenarios.summary.loan", amount: amount, label: label, payment: compact_money(lever.loan_payment, baseline))
+      end
     when "return"
       t("scenarios.summary.return", rate: format_pct(lever.rate))
     end

@@ -16,7 +16,7 @@ class Scenario::Lever
     "earner" => %w[name amount start end],
     "pause" => %w[pct start end],
     "expense" => %w[label amount freq start end],
-    "loan" => %w[label amount down rate rate_period term start],
+    "loan" => %w[label goal_id amount down rate rate_period term start],
     "cut" => %w[category_id pct start end],
     "sell" => %w[account_id amount start],
     "return" => %w[rate start]
@@ -126,6 +126,7 @@ class Scenario::Lever
   def name = attributes["name"].presence
   def category_id = attributes["category_id"].presence
   def account_id = attributes["account_id"].presence
+  def goal_id = attributes["goal_id"].presence
   def amount = attributes["amount"].to_d
   def down = attributes["down"].to_d
   def pct = attributes["pct"].to_d
@@ -149,8 +150,17 @@ class Scenario::Lever
     case kind
     when "sell" then baseline.asset(account_id).nil?
     when "cut" then baseline.expense_category(category_id).nil?
+    when "loan" then goal_id.present? && baseline.goal(goal_id).nil?
     else false
     end
+  end
+
+  # A loan taken out to buy a goal (a mortgage for a home goal). Its money
+  # goes into that purchase, so it is not household cash: it counts toward
+  # the goal in the month it is drawn, the down payment is the goal's own
+  # savings, and the repayments begin once the purchase is made.
+  def funds_goal?(goal = nil)
+    kind == "loan" && goal_id.present? && (goal.nil? || goal_id == goal.id.to_s)
   end
 
   def once?

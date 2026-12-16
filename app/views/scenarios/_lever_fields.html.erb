@@ -40,6 +40,12 @@
             { label: t("scenarios.lever_fields.category"), selected: lever.category_id, include_blank: missing || baseline.expense_categories.empty? },
             { data: auto } %>
     <% end %>
+    <% if lever.field?("goal_id") %>
+      <%= lf.select :goal_id,
+            baseline.goals.map { |goal| [ goal.name, goal.id ] },
+            { label: t("scenarios.lever_fields.goal.label"), selected: lever.goal_id, include_blank: t("scenarios.lever_fields.goal.none") },
+            { data: auto } %>
+    <% end %>
     <% if lever.field?("amount") %>
       <%= lf.number_field :amount, value: input_number(lever.amount), label: "#{amount_label} (#{currency})", min: 0, step: "any",
             inputmode: "decimal", class: "form-field__input privacy-sensitive", data: auto %>
@@ -58,7 +64,7 @@
             { label: t("scenarios.lever_fields.rate_period.label"), selected: lever.rate_period },
             { data: auto } %>
     <% end %>
-    <% if lever.field?("down") %>
+    <% if lever.field?("down") && !lever.funds_goal? %>
       <%= lf.number_field :down, value: input_number(lever.down), label: t("scenarios.lever_fields.down", currency: currency), min: 0, step: "any",
             class: "form-field__input privacy-sensitive", data: auto %>
     <% end %>
@@ -78,6 +84,10 @@
             min: lever.start, data: auto %>
     <% end %>
   </div>
+  <% end %>
+
+  <% if lever.funds_goal? && !missing %>
+    <p class="text-xs text-secondary -mt-1"><%= t("scenarios.lever_fields.goal.hint", goal: baseline.goal(lever.goal_id).name) %></p>
   <% end %>
 
   <% if lever.kind == "loan" %>

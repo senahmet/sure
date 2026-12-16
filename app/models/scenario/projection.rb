@@ -5,6 +5,8 @@
 # growth at the baseline annual return. A scenario adds the change it makes
 # to the household's monthly surplus, on the assumption that the difference
 # goes to (or comes out of) this goal, and can override the return rate.
+# A loan taken out for this goal counts toward it in full in the month it is
+# drawn, so the goal is reached once savings plus the loan cover the target.
 # Amounts are in the family currency.
 class Scenario::Projection
   HORIZON_MONTHS = 180
@@ -44,6 +46,7 @@ class Scenario::Projection
     reach = nil
 
     (0..HORIZON_MONTHS).each do |month|
+      balance += goal_loans(levers, month)
       values << balance.round(2)
       reach ||= month if balance >= target - 0.5
 
@@ -58,7 +61,12 @@ class Scenario::Projection
     def surplus_change(levers, month)
       return 0 if levers.empty?
 
-      Scenario::Cashflow.new(baseline, levers, month).surplus - baseline.monthly_surplus
+      Scenario::Cashflow.new(baseline, levers, month, goal: goal).surplus - baseline.monthly_surplus
+    end
+
+    def goal_loans(levers, month)
+      levers.select { |lever| lever.funds_goal?(goal) }
+            .sum { |lever| lever.loan_at(month, today: baseline.today)[:proceeds] }
     end
 
     # The latest active return lever wins over the baseline assumption.

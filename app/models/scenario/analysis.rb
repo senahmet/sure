@@ -20,7 +20,7 @@ class Scenario::Analysis
   end
 
   def goals
-    @goals ||= Scenario::Projection.eligible_goals(Goal.active_prepared_for(family))
+    baseline.goals
   end
 
   def goal

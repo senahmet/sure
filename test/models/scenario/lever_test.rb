@@ -101,4 +101,16 @@ class Scenario::LeverTest < ActiveSupport::TestCase
     assert Scenario::Lever.from_h("kind" => "cut", "category_id" => "gone").missing_reference?(baseline)
     assert_not Scenario::Lever.from_h("kind" => "extra", "amount" => 1).missing_reference?(baseline)
   end
+
+  test "a loan for a goal that is gone is a missing reference" do
+    baseline = stub
+    baseline.stubs(:goal).with("home").returns(:home)
+    baseline.stubs(:goal).with("gone").returns(nil)
+
+    assert_not Scenario::Lever.from_h("kind" => "loan", "goal_id" => "home").missing_reference?(baseline)
+    assert Scenario::Lever.from_h("kind" => "loan", "goal_id" => "gone").missing_reference?(baseline)
+    assert_not Scenario::Lever.from_h("kind" => "loan", "goal_id" => "").missing_reference?(baseline)
+    assert Scenario::Lever.from_h("kind" => "loan", "goal_id" => "home").funds_goal?
+    assert_not Scenario::Lever.from_h("kind" => "loan").funds_goal?
+  end
 end

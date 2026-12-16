@@ -51,7 +51,15 @@ Lever kinds: `extra`, `salary`, `earner`, `pause`, `expense`, `loan`, `cut`,
 - A `loan` pays its amount out in the start month, as an income line, and any
   down payment is spent then. `term` level payments start the month after.
   `rate_period` is `monthly` or `yearly`; loans stored without one are
-  yearly. Monthly rates are 0–20 % and yearly rates 0–200 %. Adding one means a `FIELDS` entry, an `ICONS` entry,
+  yearly. Monthly rates are 0–20 % and yearly rates 0–200 %.
+- A `loan` with a `goal_id` buys that goal (a mortgage for a home goal,
+  `Lever#funds_goal?`). Its money is not household cash: there is no payout
+  income line and no down payment line, since the down payment is the goal's
+  own savings. In that goal's projection the full amount counts toward the
+  goal in the start month, and the repayments are left out
+  (`Cashflow.new(..., goal:)`), because they begin after the purchase. Every
+  other goal, the cash-flow chart and the Sankey still see the repayments.
+  The goal's target stays the full price. Adding one means a `FIELDS` entry, an `ICONS` entry,
 defaults in `Lever.build`, its effect in `Scenario::Cashflow` (or in
 `Scenario::Projection` for rate changes like `return`), the helper copy
 (`lever_summary`, `scenario_auto_name`), fields in `_lever_fields.html.erb`,
@@ -81,6 +89,9 @@ For each eligible goal (an active goal with a positive target),
 balance(m) = balance(m-1) × (1 + r/12) + goal pace + (scenario surplus(m) − baseline surplus)
 ```
 
+- A goal-funding loan is added to the balance in its start month, before
+  the reach check, so the goal is reached once savings plus the loan cover
+  the target.
 - It starts at the goal's progress, and the target, progress and pace are converted to
   the family currency with `goal.convert_money`.
 - `r` is the family's baseline return, or the rate of the last active
@@ -101,9 +112,10 @@ reach months into a `Delta` (`sooner`, `later`, `same`, `not_reached`,
 
 ## Invariants and gotchas
 
-- **Missing references.** A `sell` lever names an account and a `cut` lever names an
-  expense category. When that account is no longer an asset, or the category
-  has no spending in the window, `Lever#missing_reference?` is true.
+- **Missing references.** A `sell` lever names an account, a `cut` lever names an
+  expense category and a goal-funding `loan` names a goal. When that account
+  is no longer an asset, the category has no spending in the window, or the
+  goal is no longer eligible (`Baseline#goal`), `Lever#missing_reference?` is true.
   `Analysis#effective_levers` leaves such levers out of every projection,
   cash flow and reference month, and the pages show them with a "left out"
   warning instead of silently counting money that isn't there. Go through
