@@ -111,6 +111,29 @@ class ScenariosControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "a surplus override shows the current savings and can only be added once" do
+    patch scenario_url(@scenario), params: { add_lever: "surplus" }
+
+    lever = @scenario.reload.lever_objects.last
+    assert_equal "surplus", lever.kind
+
+    patch scenario_url(@scenario), params: { scenario: { levers: { lever.id => { amount: "-250" } } }, add_lever: "surplus" }
+
+    assert_redirected_to edit_scenario_url(@scenario, goal_id: scenario_goal_id)
+    @scenario.reload
+    assert_equal 1, @scenario.lever_objects.count(&:surplus_override?)
+    assert_equal(-250, @scenario.lever_objects.last.amount)
+
+    get edit_scenario_url(@scenario)
+    assert_response :success
+    assert_no_match(/translation missing/i, response.body)
+    assert_select "input[name='scenario[levers][#{lever.id}][amount]']:not([min])"
+    assert_select "button[name='add_lever'][value='surplus'][disabled]"
+    assert_includes response.body, I18n.t("scenarios.lever_fields.surplus.current")
+    get scenario_url(@scenario)
+    assert_response :success
+  end
+
   test "update re-renders the builder for an invalid lever" do
     patch scenario_url(@scenario), params: { scenario: { levers: { "lv1" => { amount: "-5" } } } }
 

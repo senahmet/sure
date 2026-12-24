@@ -31,6 +31,30 @@ class ScenarioTest < ActiveSupport::TestCase
     assert merged.save
   end
 
+  test "a scenario holds at most one surplus override" do
+    scenario = scenarios(:freelance)
+    baseline = stub(monthly_income: 1_000.to_d, monthly_surplus: 300.to_d)
+
+    scenario.add_lever("surplus", baseline: baseline)
+    scenario.add_lever("surplus", baseline: baseline)
+    assert_equal 1, scenario.lever_objects.count(&:surplus_override?)
+    assert_not scenario.can_add_lever?("surplus")
+    assert scenario.can_add_lever?("extra")
+
+    scenario.levers = scenario.levers + [ { "id" => "dup", "kind" => "surplus", "amount" => 1, "start" => "2027-01" } ]
+    assert_not scenario.valid?
+  end
+
+  test "merge keeps only the last surplus override" do
+    first = @family.scenarios.new(levers: [ { "id" => "a", "kind" => "surplus", "amount" => 100, "start" => "2027-01" } ])
+    second = @family.scenarios.new(levers: [ { "id" => "b", "kind" => "surplus", "amount" => 200, "start" => "2027-01" } ])
+    merged = Scenario.merge([ first, scenarios(:freelance), second ], family: @family)
+
+    assert_equal %w[extra surplus], merged.lever_objects.map(&:kind)
+    assert_equal 200, merged.lever_objects.last.amount
+    assert merged.valid?
+  end
+
   test "next color skips colors already in use" do
     assert_equal "#FF692E", Scenario.next_color_for(@family)
   end

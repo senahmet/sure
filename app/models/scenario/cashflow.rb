@@ -25,7 +25,7 @@ class Scenario::Cashflow
         Line.new(name: flow.name, amount: flow.monthly * [ salary_factor, 1 ].min * keep, scenario: false)
       end
       lines << Line.new(name: I18n.t("scenarios.cashflow.raise"), amount: raise_amount, scenario: true) if raise_amount.positive?
-      lines + extra_lines
+      lines + extra_lines + surplus_override_lines(:income)
     end
   end
 
@@ -34,7 +34,7 @@ class Scenario::Cashflow
       lines = baseline.expense_categories.map do |flow|
         Line.new(name: flow.name, amount: flow.monthly * (1 - cut_for(flow.key) / 100), scenario: false)
       end
-      lines + new_expense_lines
+      lines + new_expense_lines + surplus_override_lines(:expense)
     end
   end
 
@@ -71,6 +71,24 @@ class Scenario::Cashflow
 
     def raise_amount
       @raise_amount ||= salary_factor > 1 ? baseline.monthly_income * (salary_factor - 1) * keep : 0
+    end
+
+    # The active surplus override (the last one, should there be several):
+    # the gap between its amount and the baseline's savings becomes one
+    # adjustment line, income when it raises savings, spending when it lowers
+    # them, so the other levers still stack on top.
+    def surplus_adjustment
+      @surplus_adjustment ||= begin
+        override = active.reverse.find(&:surplus_override?)
+        override ? override.amount - baseline.monthly_surplus : 0.to_d
+      end
+    end
+
+    def surplus_override_lines(side)
+      adjustment = side == :income ? surplus_adjustment : -surplus_adjustment
+      return [] unless adjustment.positive?
+
+      [ Line.new(name: I18n.t("scenarios.cashflow.surplus_adjustment"), amount: adjustment, scenario: true) ]
     end
 
     def cut_for(category_key)

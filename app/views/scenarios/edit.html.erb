@@ -54,12 +54,14 @@
           <h2 id="add_change_heading" class="text-xs font-medium text-secondary"><%= t(".add_change") %></h2>
           <div class="grid grid-cols-1 @xl:grid-cols-2 @6xl:grid-cols-3 gap-2.5">
             <% Scenario::Lever::KINDS.each do |kind| %>
-              <%= button_tag type: "submit", name: "add_lever", value: kind,
-                    class: "flex items-start gap-2.5 text-left rounded-xl border border-secondary p-3 hover:bg-container hover:shadow-border-xs transition-colors focus-ring" do %>
+              <% addable = @scenario.can_add_lever?(kind) %>
+              <%= button_tag type: "submit", name: "add_lever", value: kind, disabled: !addable,
+                    class: class_names("flex items-start gap-2.5 text-left rounded-xl border border-secondary p-3 transition-colors focus-ring",
+                                       addable ? "hover:bg-container hover:shadow-border-xs" : "opacity-50 cursor-not-allowed") do %>
                 <%= icon(Scenario::Lever::ICONS.fetch(kind), size: "sm", class: "mt-0.5") %>
                 <span class="flex flex-col gap-0.5">
                   <span class="text-sm font-medium text-primary"><%= t("scenarios.levers.kinds.#{kind}.title") %></span>
-                  <span class="text-xs text-secondary"><%= lever_description(kind) %></span>
+                  <span class="text-xs text-secondary"><%= addable ? lever_description(kind) : t(".already_added") %></span>
                 </span>
               <% end %>
             <% end %>

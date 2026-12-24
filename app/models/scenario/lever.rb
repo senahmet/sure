@@ -6,7 +6,9 @@
 # Dates are calendar months ("YYYY-MM"). Projections count months from the
 # current one, so `start_offset` 0 means "this month".
 class Scenario::Lever
-  KINDS = %w[extra salary earner pause expense loan purchase cut sell return].freeze
+  KINDS = %w[extra salary earner pause expense loan purchase cut sell return surplus].freeze
+  # Kinds a scenario can hold at most one of.
+  SINGLE_KINDS = %w[surplus].freeze
   FREQUENCIES = %w[weekly monthly yearly once].freeze
   RATE_PERIODS = %w[monthly yearly].freeze
 
@@ -20,7 +22,8 @@ class Scenario::Lever
     "purchase" => %w[label goal_id down_pct rate rate_period term start],
     "cut" => %w[category_id pct start end],
     "sell" => %w[account_id amount start],
-    "return" => %w[rate start]
+    "return" => %w[rate start],
+    "surplus" => %w[amount start end]
   }.freeze
 
   ICONS = {
@@ -33,7 +36,8 @@ class Scenario::Lever
     "purchase" => "house",
     "cut" => "scissors",
     "sell" => "tag",
-    "return" => "percent"
+    "return" => "percent",
+    "surplus" => "piggy-bank"
   }.freeze
 
   NUMERIC_FIELDS = %w[amount down down_pct pct rate term].freeze
@@ -82,6 +86,7 @@ class Scenario::Lever
       account = baseline.asset_accounts.first
       { "account_id" => account&.id.to_s, "amount" => rounded(account&.amount.to_d), "start" => later }
     when "return" then { "rate" => 5, "start" => soon }
+    when "surplus" then { "amount" => baseline.monthly_surplus.to_d.round.to_i, "start" => month_key(today), "end" => "" }
     end
 
     new({ "id" => SecureRandom.hex(4), "kind" => kind }.merge(defaults))
@@ -225,6 +230,12 @@ class Scenario::Lever
     end
   end
 
+  # A surplus override replaces the baseline's monthly savings while it is
+  # active; other levers still move the surplus on top of it.
+  def surplus_override?
+    kind == "surplus"
+  end
+
   # First month the lever's lasting effect applies. A loan's money arrives
   # in its start month and the payments begin the month after.
   def effect_offset(today: Date.current)
@@ -275,7 +286,8 @@ class Scenario::Lever
       errors << :rate_period unless RATE_PERIODS.include?(rate_period)
       errors << :rate unless LOAN_RATE_RANGES.fetch(rate_period, LOAN_RATE_RANGES["yearly"]).cover?(rate)
     end
-    %w[amount down].each { |field| errors << field.to_sym if field?(field) && attributes[field].to_d.negative? }
+    # A surplus override may be negative: a month that runs at a shortfall.
+    %w[amount down].each { |field| errors << field.to_sym if field?(field) && attributes[field].to_d.negative? && !surplus_override? }
     RANGES.fetch(kind, {}).each do |field, range|
       errors << field.to_sym unless range.cover?(attributes[field].to_d)
     end

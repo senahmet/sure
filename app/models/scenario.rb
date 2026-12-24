@@ -22,7 +22,12 @@ class Scenario < ApplicationRecord
 
   # Combines the levers of several scenarios into a new, unsaved one.
   def self.merge(scenarios, family:)
-    levers = scenarios.flat_map(&:lever_objects).map { |lever| lever.to_h.merge("id" => SecureRandom.hex(4)) }
+    objects = scenarios.flat_map(&:lever_objects)
+    # Keep only the last of each single-use kind (a surplus override).
+    objects = objects.reject.with_index do |lever, index|
+      lever.kind.in?(Scenario::Lever::SINGLE_KINDS) && objects.drop(index + 1).any? { |later| later.kind == lever.kind }
+    end
+    levers = objects.map { |lever| lever.to_h.merge("id" => SecureRandom.hex(4)) }
     family.scenarios.new(color: next_color_for(family), levers: levers)
   end
 
@@ -31,7 +36,14 @@ class Scenario < ApplicationRecord
   end
 
   def add_lever(kind, baseline:, goal_id: nil)
+    return unless can_add_lever?(kind)
+
     self.levers = Array(levers) + [ Scenario::Lever.build(kind, baseline: baseline, goal_id: goal_id).to_h ]
+  end
+
+  # Single-use kinds (a surplus override) can only be added once.
+  def can_add_lever?(kind)
+    Scenario::Lever::SINGLE_KINDS.exclude?(kind) || lever_objects.none? { |lever| lever.kind == kind }
   end
 
   def remove_lever(lever_id)
@@ -62,5 +74,8 @@ class Scenario < ApplicationRecord
 
       errors.add(:levers, :too_many, count: MAX_LEVERS) if levers.size > MAX_LEVERS
       errors.add(:levers, :invalid) unless lever_objects.all?(&:valid?)
+      if Scenario::Lever::SINGLE_KINDS.any? { |kind| lever_objects.count { |lever| lever.kind == kind } > 1 }
+        errors.add(:levers, :invalid)
+      end
     end
 end

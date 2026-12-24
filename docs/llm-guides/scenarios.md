@@ -43,7 +43,16 @@ Settings::ScenariosController (show, update)
   the past counts from 0.
 
 Lever kinds: `extra`, `salary`, `earner`, `pause`, `expense`, `loan`,
-`purchase`, `cut`, `sell` and `return`.
+`purchase`, `cut`, `sell`, `return` and `surplus`.
+
+- A `surplus` lever overrides the baseline's monthly savings with `amount`
+  (which may be negative) from `start` to an optional `end`. `Cashflow` adds
+  one "Savings override" line of `amount − baseline.monthly_surplus` (income
+  when positive, spending when negative), so other levers still stack on top
+  and the projection, purchase plan and Sankey all follow it. It is in
+  `Lever::SINGLE_KINDS`: a scenario holds at most one (`Scenario#can_add_lever?`,
+  validated), the builder disables its button once added, and `merge` keeps
+  only the last. Its card shows the baseline savings next to the override.
 
 - `extra` and `expense` take a frequency: `weekly` (52/12 of the amount
   each month), `monthly`, `yearly` (in the start month and every twelve

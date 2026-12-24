@@ -117,6 +117,7 @@ en:
       color: Color
       color_option: Color %{number}
       add_change: Add a change
+      already_added: Already in this scenario
       delete: Delete scenario
       done: Done
       preview: Live preview · %{goal}
@@ -182,6 +183,9 @@ en:
         return:
           title: Investment return
           description: Annual growth on savings
+        surplus:
+          title: Override savings
+          description: Set your monthly savings to a fixed amount
     lever_fields:
       remove: Remove %{name}
       missing:
@@ -208,6 +212,7 @@ en:
         earner: Monthly salary
         loan: Loan amount
         sell: Sale price
+        surplus: Monthly savings override
       pct:
         salary: Change (%)
         cut: Cut by (%)
@@ -238,6 +243,10 @@ en:
         payment: Monthly payment
         interest: Total interest
         payoff: Paid off
+      surplus:
+        current: Current monthly savings
+        change: Change
+        hint: Current savings are your %{months}-month average. The override replaces them while it's active; your other changes still apply on top.
       purchase:
         month: Earliest purchase
         savings: Savings then
@@ -265,6 +274,7 @@ en:
       loan_payment: "%{name} loan payment"
       loan_proceeds: "%{name} loan"
       sale: Sale of %{name}
+      surplus_adjustment: Savings override
       asset: asset
     sankey:
       cash_flow: Cash Flow
@@ -294,6 +304,7 @@ en:
       loan: "%{label} loan %{amount}"
       purchase: Buy %{goal} with a loan
       return: "%{rate}% yearly return"
+      surplus: Savings %{amount}/mo
     summary:
       extra_weekly: "+%{amount}/wk %{label}"
       extra_monthly: "+%{amount}/mo %{label}"
@@ -317,6 +328,7 @@ en:
       rate_monthly: "%{rate}%/mo"
       rate_yearly: "%{rate}%/yr"
       return: "%{rate}%/yr return"
+      surplus: Savings set to %{amount}/mo
     when:
       now: Now
       once: In %{start}

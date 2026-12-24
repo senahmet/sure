@@ -48,7 +48,7 @@
             { data: auto } %>
     <% end %>
     <% if lever.field?("amount") %>
-      <%= lf.number_field :amount, value: input_number(lever.amount), label: "#{amount_label} (#{currency})", min: 0, step: "any",
+      <%= lf.number_field :amount, value: input_number(lever.amount), label: "#{amount_label} (#{currency})", min: (0 unless lever.surplus_override?), step: "any",
             inputmode: "decimal", class: "form-field__input privacy-sensitive", data: auto %>
     <% end %>
     <% if lever.field?("pct") %>
@@ -95,6 +95,23 @@
 
   <% if lever.funds_goal? && !missing %>
     <p class="text-xs text-secondary -mt-1"><%= t("scenarios.lever_fields.goal.hint", goal: baseline.goal(lever.goal_id).name) %></p>
+  <% end %>
+
+  <% if lever.surplus_override? %>
+    <% adjustment = lever.amount - baseline.monthly_surplus %>
+    <dl class="grid grid-cols-2 gap-3 rounded-lg bg-container-inset px-4 py-3">
+      <div>
+        <dt class="text-xs text-secondary"><%= t("scenarios.lever_fields.surplus.current") %></dt>
+        <dd class="text-sm font-medium text-primary tabular-nums privacy-sensitive"><%= format_money(Money.new(baseline.monthly_surplus, baseline.currency), precision: 0) %></dd>
+      </div>
+      <div>
+        <dt class="text-xs text-secondary"><%= t("scenarios.lever_fields.surplus.change") %></dt>
+        <dd class="text-sm font-medium tabular-nums privacy-sensitive <%= adjustment.negative? ? "text-destructive" : (adjustment.positive? ? "text-success" : "text-primary") %>">
+          <%= adjustment.negative? ? "−" : "+" %><%= format_money(Money.new(adjustment.abs, baseline.currency), precision: 0) %>
+        </dd>
+      </div>
+    </dl>
+    <p class="text-xs text-secondary -mt-1"><%= t("scenarios.lever_fields.surplus.hint", months: baseline.window_months) %></p>
   <% end %>
 
   <% if lever.kind == "loan" %>

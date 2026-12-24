@@ -70,6 +70,8 @@ module ScenariosHelper
       t("scenarios.summary.purchase", goal: purchase_goal_name(lever, baseline), rate: loan_rate_label(lever), term: lever.term)
     when "return"
       t("scenarios.summary.return", rate: format_pct(lever.rate))
+    when "surplus"
+      t("scenarios.summary.surplus", amount: amount)
     end
   end
 
@@ -252,6 +254,7 @@ module ScenariosHelper
       when "loan" then t("scenarios.names.loan", label: upcase_first(lever.label || t("scenarios.levers.defaults.loan_label")), amount: amount)
       when "purchase" then t("scenarios.names.purchase", goal: purchase_goal_name(lever, baseline))
       when "return" then t("scenarios.names.return", rate: format_pct(lever.rate))
+      when "surplus" then t("scenarios.names.surplus", amount: amount)
       end
     end
 

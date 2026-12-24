@@ -113,4 +113,19 @@ class Scenario::LeverTest < ActiveSupport::TestCase
     assert Scenario::Lever.from_h("kind" => "loan", "goal_id" => "home").funds_goal?
     assert_not Scenario::Lever.from_h("kind" => "loan").funds_goal?
   end
+
+  test "a surplus override may be negative but other amounts may not" do
+    assert Scenario::Lever.from_h("kind" => "surplus", "amount" => -500, "start" => "2027-01").valid?
+    assert_not Scenario::Lever.from_h("kind" => "extra", "amount" => -500, "freq" => "monthly", "start" => "2027-01").valid?
+    assert_not Scenario::Lever.from_h("kind" => "surplus", "amount" => 1, "start" => "2027-03", "end" => "2027-01").valid?
+  end
+
+  test "a new surplus override starts this month at the baseline savings" do
+    baseline = stub(monthly_income: 1_000.to_d, monthly_surplus: 612.4.to_d)
+    lever = Scenario::Lever.build("surplus", baseline: baseline, today: @today)
+
+    assert_equal 612, lever.amount
+    assert_equal "2026-12", lever.start
+    assert lever.surplus_override?
+  end
 end
