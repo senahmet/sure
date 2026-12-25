@@ -10,6 +10,7 @@ class Scenario < ApplicationRecord
   validates :color, inclusion: { in: COLORS }
   validates :name, length: { maximum: 120 }
   validate :levers_must_be_valid
+  validate :allocation_must_be_valid
 
   normalizes :name, with: ->(name) { name.strip.presence }
 
@@ -28,11 +29,18 @@ class Scenario < ApplicationRecord
       lever.kind.in?(Scenario::Lever::SINGLE_KINDS) && objects.drop(index + 1).any? { |later| later.kind == lever.kind }
     end
     levers = objects.map { |lever| lever.to_h.merge("id" => SecureRandom.hex(4)) }
-    family.scenarios.new(color: next_color_for(family), levers: levers)
+    # Splits can't be added up, so the last one that was set wins.
+    allocation = scenarios.map(&:savings_allocation).reverse.find(&:custom?).to_h
+    family.scenarios.new(color: next_color_for(family), levers: levers, allocation: allocation)
   end
 
   def lever_objects
     Array(levers).map { |hash| Scenario::Lever.from_h(hash) }
+  end
+
+  # How monthly savings are split between goals.
+  def savings_allocation
+    Scenario::Allocation.from_h(allocation)
   end
 
   def add_lever(kind, baseline:, goal_id: nil)
@@ -66,6 +74,10 @@ class Scenario < ApplicationRecord
   end
 
   private
+    def allocation_must_be_valid
+      errors.add(:allocation, :invalid) unless savings_allocation.valid?
+    end
+
     def levers_must_be_valid
       unless levers.is_a?(Array)
         errors.add(:levers, :invalid)

@@ -3,18 +3,24 @@
 # the cashflow chart and the "where money goes" Sankey can show which parts a
 # scenario added.
 class Scenario::Cashflow
-  Line = Data.define(:name, :amount, :scenario)
+  # `one_off` money isn't part of the recurring savings: a sale, a one-time
+  # or yearly amount, a loan's payout. `goal_id` is the goal it all goes to.
+  Line = Data.define(:name, :amount, :scenario, :one_off, :goal_id) do
+    def initialize(name:, amount:, scenario:, one_off: false, goal_id: nil)
+      super
+    end
+  end
 
-  attr_reader :baseline, :levers, :month, :goal
+  attr_reader :baseline, :levers, :month, :unbought_goal_ids
 
-  # With `goal`, the month as that goal's projection sees it: repayments of a
-  # loan that buys this goal are left out, since they only start once the
-  # goal has been bought.
-  def initialize(baseline, levers, month, goal: nil)
+  # Repayments of a loan that buys one of `unbought_goal_ids` are left out,
+  # since they only start once the goal has been bought. The projections pass
+  # the goals they haven't reached yet.
+  def initialize(baseline, levers, month, unbought_goal_ids: [])
     @baseline = baseline
     @levers = levers
     @month = month
-    @goal = goal
+    @unbought_goal_ids = unbought_goal_ids
   end
 
   # Baseline income lines scaled by any salary change and pause. A raise is
@@ -52,6 +58,20 @@ class Scenario::Cashflow
 
   def surplus
     income - expenses
+  end
+
+  # Savings from money that comes in and goes out every month.
+  def regular_surplus
+    surplus - one_off_surplus
+  end
+
+  def one_off_surplus
+    income_lines.select(&:one_off).sum(0.to_d, &:amount) - expense_lines.select(&:one_off).sum(0.to_d, &:amount)
+  end
+
+  # One-off income meant for a single goal, by goal id.
+  def earmarked
+    income_lines.select(&:goal_id).group_by(&:goal_id).transform_values { |lines| lines.sum(0.to_d, &:amount) }
   end
 
   private
@@ -105,7 +125,9 @@ class Scenario::Cashflow
         when "loan" then lever.funds_goal? ? 0 : lever.loan_at(month, today: baseline.today)[:proceeds]
         else 0
         end
-        Line.new(name: income_name(lever), amount: amount, scenario: true) if amount.positive?
+        next unless amount.positive?
+
+        Line.new(name: income_name(lever), amount: amount, scenario: true, one_off: lever.irregular?, goal_id: lever.into_goal_id)
       end
     end
 
@@ -114,12 +136,12 @@ class Scenario::Cashflow
         case lever.kind
         when "expense"
           amount = lever.amount_at(month, today: baseline.today)
-          lines << Line.new(name: lever.label || I18n.t("scenarios.levers.kinds.expense.title"), amount: amount, scenario: true) if amount.positive?
+          lines << Line.new(name: lever.label || I18n.t("scenarios.levers.kinds.expense.title"), amount: amount, scenario: true, one_off: lever.irregular?) if amount.positive?
         when "loan"
           loan = lever.loan_at(month, today: baseline.today)
           loan_name = lever.label || I18n.t("scenarios.levers.defaults.loan_label")
-          lines << Line.new(name: I18n.t("scenarios.cashflow.down_payment", name: loan_name), amount: loan[:down], scenario: true) if loan[:down].positive? && !lever.funds_goal?
-          lines << Line.new(name: I18n.t("scenarios.cashflow.loan_payment", name: loan_name), amount: loan[:payment], scenario: true) if loan[:payment].positive? && !(goal && lever.funds_goal?(goal))
+          lines << Line.new(name: I18n.t("scenarios.cashflow.down_payment", name: loan_name), amount: loan[:down], scenario: true, one_off: true) if loan[:down].positive? && !lever.funds_goal?
+          lines << Line.new(name: I18n.t("scenarios.cashflow.loan_payment", name: loan_name), amount: loan[:payment], scenario: true) if loan[:payment].positive? && !(lever.funds_goal? && unbought_goal_ids.include?(lever.goal_id))
         end
       end
     end

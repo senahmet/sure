@@ -181,6 +181,20 @@ module ScenariosHelper
     "#{"−" if amount.negative?}#{symbol}#{short}"
   end
 
+  # Whole amount in the family currency, for the split between goals.
+  def scenario_money(amount, baseline)
+    format_money(Money.new(amount, baseline.currency), precision: 0)
+  end
+
+  # Monthly savings no goal gets, or nil when it's only rounding.
+  def unassigned_savings(allocation, projections, savings)
+    return unless savings.positive?
+    return if allocation.percent? && allocation.total(projections) >= 100 - Scenario::Allocation::PERCENT_TOLERANCE
+
+    left = savings - allocation.assigned(projections, regular: savings)
+    left if left >= 1
+  end
+
   def format_pct(value)
     trim_number(value.to_d)
   end

@@ -13,7 +13,7 @@ class Scenario::Lever
   RATE_PERIODS = %w[monthly yearly].freeze
 
   FIELDS = {
-    "extra" => %w[label amount freq start end],
+    "extra" => %w[label amount freq start end into_goal_id],
     "salary" => %w[pct start],
     "earner" => %w[name amount start end],
     "pause" => %w[pct start end],
@@ -21,7 +21,7 @@ class Scenario::Lever
     "loan" => %w[label goal_id amount down rate rate_period term start],
     "purchase" => %w[label goal_id down_pct rate rate_period term start],
     "cut" => %w[category_id pct start end],
-    "sell" => %w[account_id amount start],
+    "sell" => %w[account_id amount start into_goal_id],
     "return" => %w[rate start],
     "surplus" => %w[amount start end]
   }.freeze
@@ -185,6 +185,17 @@ class Scenario::Lever
 
   def once?
     (kind.in?(%w[extra expense]) && attributes["freq"] == "once") || kind == "sell"
+  end
+
+  # Money that doesn't come or go every month, so it isn't part of the
+  # recurring savings. A loan's own line here is its payout.
+  def irregular?
+    once? || kind == "loan" || (kind.in?(%w[extra expense]) && frequency == "yearly")
+  end
+
+  # The goal one-off money goes to in full; nil splits it like the savings.
+  def into_goal_id
+    attributes["into_goal_id"].presence if once?
   end
 
   def frequency

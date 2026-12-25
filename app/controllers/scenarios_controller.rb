@@ -35,6 +35,7 @@ class ScenariosController < ApplicationController
     @scenario.name = nil if params[:reset_name].present?
     @scenario.color = attrs[:color] if attrs.key?(:color)
     @scenario.assign_lever_params(attrs[:levers].to_h)
+    assign_allocation(attrs[:allocation]) if attrs[:allocation].present?
     @scenario.add_lever(params[:add_lever], baseline: @analysis.baseline, goal_id: @analysis.goal&.id) if Scenario::Lever::KINDS.include?(params[:add_lever])
     @scenario.remove_lever(params[:remove_lever]) if params[:remove_lever].present?
 
@@ -84,7 +85,12 @@ class ScenariosController < ApplicationController
     end
 
     def scenario_params
-      params.fetch(:scenario, {}).permit(:name, :color, levers: {})
+      params.fetch(:scenario, {}).permit(:name, :color, levers: {}, allocation: [ :mode, { shares: {} } ])
+    end
+
+    def assign_allocation(params)
+      @scenario.allocation = @scenario.savings_allocation
+        .assign(params, @analysis.projections, regular: @analysis.monthly_savings(@scenario)).to_h
     end
 
     # Keeps the order the user picked them in.

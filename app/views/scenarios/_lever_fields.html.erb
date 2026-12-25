@@ -82,6 +82,12 @@
             { label: t("scenarios.lever_fields.frequency.label"), selected: lever.frequency },
             { data: auto } %>
     <% end %>
+    <% if lever.field?("into_goal_id") && lever.once? && baseline.goals.size > 1 %>
+      <%= lf.select :into_goal_id,
+            baseline.goals.map { |goal| [ goal.name, goal.id ] },
+            { label: t("scenarios.lever_fields.into_goal.label"), selected: lever.into_goal_id, include_blank: t("scenarios.lever_fields.into_goal.split") },
+            { data: auto } %>
+    <% end %>
     <%= lf.month_field :start, value: lever.start,
           label: lever.purchase? ? t("scenarios.lever_fields.earliest") : (lever.once? ? t("scenarios.lever_fields.when") : t("scenarios.lever_fields.start")),
           data: auto %>

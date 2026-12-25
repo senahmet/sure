@@ -1,0 +1,54 @@
+<%# locals: (scenario:, analysis:) %>
+<% allocation = scenario.savings_allocation %>
+<% projections = analysis.projections %>
+<% baseline = analysis.baseline %>
+<% savings = analysis.monthly_savings(scenario) %>
+<% shares = allocation.shares(projections) %>
+<% monthly = analysis.monthly_split(scenario) %>
+<% total = allocation.total(projections) %>
+<% symbol = Money::Currency.new(baseline.currency).symbol %>
+<% auto = { auto_submit_form_target: "auto" } %>
+
+<%= render DS::Card.new(class: "gap-4") do %>
+  <div class="flex items-center gap-3">
+    <span class="w-9 h-9 rounded-lg bg-container-inset text-secondary flex items-center justify-center shrink-0"><%= icon("split", size: "sm", color: "current") %></span>
+    <div class="flex-1 min-w-0">
+      <h2 class="text-sm font-medium text-primary"><%= t("scenarios.allocation.title") %></h2>
+      <p class="text-xs text-secondary privacy-sensitive">
+        <%= t("scenarios.allocation.savings", amount: scenario_money(savings, baseline), month: month_label(analysis.reference_month(scenario), baseline)) %>
+      </p>
+    </div>
+  </div>
+
+  <%= fields "scenario[allocation]", builder: StyledFormBuilder do |af| %>
+    <%= af.select :mode,
+          Scenario::Allocation::MODES.map { |mode| [ t("scenarios.allocation.modes.#{mode}", currency: symbol), mode ] },
+          { label: t("scenarios.allocation.mode"), selected: allocation.mode },
+          { data: auto } %>
+  <% end %>
+
+  <%= fields "scenario[allocation][shares]", builder: StyledFormBuilder do |sf| %>
+    <div class="grid grid-cols-1 @md:grid-cols-2 gap-2.5">
+      <% projections.each do |projection| %>
+        <div class="flex flex-col gap-1">
+          <%= sf.number_field projection.id, value: input_number(shares[projection.id].round(2)),
+                label: "#{projection.goal.name} (#{allocation.percent? ? "%" : symbol})",
+                min: 0, max: (100 if allocation.percent?), step: "any", inputmode: "decimal",
+                class: "form-field__input privacy-sensitive", data: auto %>
+          <p class="text-xs text-secondary px-1 privacy-sensitive">
+            <%= projection.reached? ? t("scenarios.allocation.reached") : t("scenarios.impact.monthly", amount: scenario_money(monthly[projection.id].to_d, baseline)) %>
+          </p>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+
+  <% if (error = allocation.errors.first) %>
+    <%= render DS::Alert.new(variant: :error, message: t("scenarios.allocation.errors.#{error}", total: format_pct(total))) %>
+  <% elsif !allocation.percent? && savings.positive? && total > savings.round(2) %>
+    <%= render DS::Alert.new(variant: :warning, message: t("scenarios.allocation.too_much", total: scenario_money(total, baseline), savings: scenario_money(savings, baseline))) %>
+  <% elsif (unassigned = unassigned_savings(allocation, projections, savings)) %>
+    <p class="text-xs text-warning privacy-sensitive"><%= t("scenarios.allocation.unassigned", amount: scenario_money(unassigned, baseline)) %></p>
+  <% end %>
+  <p class="text-xs text-secondary"><%= t("scenarios.allocation.hint.#{allocation.mode}") %></p>
+<% end %>

@@ -50,6 +50,8 @@
       <% end %>
     </section>
 
+    <%= render "scenarios/shortfall_alert", scenario: @scenario, analysis: @analysis %>
+
     <section class="bg-container rounded-xl shadow-border-xs p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <%= render DS::SegmentedControl.new(aria_label: t(".tabs.label")) do |control| %>
@@ -128,6 +130,7 @@
         <% end %>
       </section>
 
+      <% monthly_split = @analysis.monthly_split(@scenario) %>
       <% goal_rows = @analysis.goals.map do |row_goal|
            row_base = @analysis.baseline_result(row_goal)
            row_result = @analysis.scenario_result(@scenario, row_goal)
@@ -137,7 +140,10 @@
         <% table.with_column(t(".goals.goal")) do |row| %>
           <span class="flex items-center gap-2 min-w-0">
             <%= render Goals::AvatarComponent.new(goal: row[:goal], size: "sm") %>
-            <span class="font-medium text-primary truncate"><%= row[:goal].name %></span>
+            <span class="flex flex-col min-w-0">
+              <span class="font-medium text-primary truncate"><%= row[:goal].name %></span>
+              <span class="text-xs text-secondary tabular-nums whitespace-nowrap privacy-sensitive"><%= t("scenarios.impact.monthly", amount: scenario_money(monthly_split.fetch(row[:goal].id.to_s, 0), baseline)) %></span>
+            </span>
           </span>
         <% end %>
         <% table.with_column(t(".goals.baseline")) { |row| tag.span(reach_label(row[:base], baseline), class: "text-secondary") } %>

@@ -1,0 +1,7 @@
+<%# locals: (scenario:, analysis:) %>
+<% simulation = analysis.scenario_simulation(scenario) %>
+<% if simulation.overdrawn_month %>
+  <%= render DS::Alert.new(variant: :warning, message: t("scenarios.shortfall.overdrawn", month: month_label(simulation.overdrawn_month, analysis.baseline))) %>
+<% elsif simulation.shortfall_month %>
+  <%= render DS::Alert.new(variant: :warning, message: t("scenarios.shortfall.covered", month: month_label(simulation.shortfall_month, analysis.baseline))) %>
+<% end %>

@@ -32,17 +32,21 @@ class Scenario::Analysis
     @projections[for_goal.id] ||= Scenario::Projection.new(baseline, for_goal)
   end
 
-  def baseline_result(for_goal = goal)
-    projection(for_goal).baseline_result
+  def projections
+    @all_projections ||= goals.map { |goal| projection(goal) }
   end
 
-  def result(levers, for_goal = goal)
-    @results ||= {}
-    @results[[ for_goal.id, levers.map(&:to_h) ]] ||= projection(for_goal).run(levers)
+  # The baseline splits today's savings equally between goals.
+  def baseline_result(for_goal = goal)
+    simulation([], Scenario::Allocation.new).result(projection(for_goal))
   end
 
   def scenario_result(scenario, for_goal = goal)
-    result(effective_levers(scenario), for_goal)
+    scenario_simulation(scenario).result(projection(for_goal))
+  end
+
+  def scenario_simulation(scenario)
+    simulation(effective_levers(scenario), scenario.savings_allocation)
   end
 
   # The scenario's levers minus any whose account, category or goal has gone,
@@ -50,21 +54,29 @@ class Scenario::Analysis
   # purchase becomes the goal-funding loan its plan works out, or drops out
   # when it is never affordable.
   def effective_levers(scenario)
-    levers = present_levers(scenario)
-    levers.filter_map { |lever| lever.purchase? ? purchase(scenario, lever).loan_lever : lever }
+    purchases = purchases(scenario)
+    present_levers(scenario).filter_map { |lever| lever.purchase? ? purchases[lever.id].loan_lever : lever }
   end
 
   def purchase(scenario, lever)
-    others = present_levers(scenario).reject(&:purchase?)
-    @purchases ||= {}
-    @purchases[[ lever.to_h, others.map(&:to_h) ]] ||=
-      Scenario::Purchase.new(projection(baseline.goal(lever.goal_id)), lever, others)
+    purchases(scenario)[lever.id]
   end
 
   def purchase_plan(scenario, lever)
     return nil if lever.missing_reference?(baseline)
 
     purchase(scenario, lever).plan
+  end
+
+  # Recurring monthly savings under a scenario in its reference month, the
+  # figure the builder splits between goals.
+  def monthly_savings(scenario)
+    cashflow(scenario, reference_month(scenario)).regular_surplus
+  end
+
+  # What each goal gets a month out of those savings, by goal id.
+  def monthly_split(scenario)
+    scenario.savings_allocation.monthly(projections, monthly_savings(scenario))
   end
 
   def delta(base_reach, scenario_reach)
@@ -134,6 +146,40 @@ class Scenario::Analysis
   end
 
   private
+    def simulation(levers, allocation)
+      @simulations ||= {}
+      @simulations[[ levers.map(&:to_h), allocation.to_h ]] ||= Scenario::Simulation.new(baseline, projections, levers, allocation)
+    end
+
+    # Purchases by lever id, planned in the order they happen: once one is
+    # made its repayments come out of the savings the next one can use.
+    def purchases(scenario)
+      levers = present_levers(scenario)
+      allocation = scenario.savings_allocation
+      @purchases ||= {}
+      @purchases[[ levers.map(&:to_h), allocation.to_h ]] ||= plan_purchases(levers, allocation)
+    end
+
+    def plan_purchases(levers, allocation)
+      pending, settled = levers.partition(&:purchase?)
+      done = {}
+
+      while pending.any?
+        candidates = pending.map do |lever|
+          projection = projection(baseline.goal(lever.goal_id))
+          Scenario::Purchase.new(projection, lever, settled, savings_path: simulation(settled, allocation).result(projection).values)
+        end
+        first = candidates.select(&:plan).min_by.with_index { |purchase, index| [ purchase.plan.month, index ] }
+        return done.merge(candidates.index_by { |purchase| purchase.lever.id }) unless first
+
+        done[first.lever.id] = first
+        settled += [ first.loan_lever ]
+        pending -= [ first.lever ]
+      end
+
+      done
+    end
+
     def present_levers(scenario)
       scenario.lever_objects.reject { |lever| lever.missing_reference?(baseline) }
     end

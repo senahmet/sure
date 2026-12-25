@@ -84,6 +84,24 @@ class ScenariosTest < ApplicationSystemTestCase
     assert_selector "button[aria-label='#{I18n.t("scenarios.header.goal_picker", goal: goal.name)}']"
   end
 
+  test "splitting savings between goals recovers from a total over 100 percent" do
+    home, trip = goals(:vacation_italy), goals(:emergency_fund)
+    scenario = scenarios(:freelance)
+    visit edit_scenario_path(scenario)
+
+    share = ->(goal) { find("input[name='scenario[allocation][shares][#{goal.id}]']") }
+    share.call(home).set("70").send_keys(:tab)
+    assert_text "The shares add up to"
+    assert_equal "70", share.call(home).value
+    share.call(trip).set("30").send_keys(:tab)
+    assert_no_text "The shares add up to"
+    assert_equal [ 70, 30 ], scenario.reload.allocation["shares"].values_at(home.id, trip.id)
+
+    select I18n.t("scenarios.allocation.modes.amount", currency: "$"), from: I18n.t("scenarios.allocation.mode")
+    assert_text I18n.t("scenarios.allocation.hint.amount").first(40)
+    assert_equal "amount", scenario.reload.allocation["mode"]
+  end
+
   test "projection axis labels do not overlap on a phone" do
     page.current_window.resize_to(390, 844)
     visit scenario_path(scenarios(:freelance))

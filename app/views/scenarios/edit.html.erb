@@ -68,6 +68,10 @@
           </div>
         </section>
 
+        <% if @analysis.projections.any? %>
+          <%= render "scenarios/allocation_fields", scenario: @scenario, analysis: @analysis %>
+        <% end %>
+
         <div class="flex items-center justify-between gap-2 pt-1">
           <%= render DS::Link.new(text: t(".delete"), variant: :ghost, icon: "trash-2",
                 href: scenario_path(@scenario, goal_id: @analysis.goal&.id),
@@ -112,6 +116,7 @@
               <dd class="text-sm font-medium text-primary"><%= reach_label(base.reach, baseline) %></dd>
             </div>
           </dl>
+          <%= render "scenarios/shortfall_alert", scenario: @scenario, analysis: @analysis %>
         </aside>
       <% end %>
     </div>

@@ -17,7 +17,9 @@ plan-page button and settings nav entry are wrapped in
 ScenariosController (index, show, edit, rename, update, compare, merge, create, destroy)
   → Scenario::Analysis(family, user:, goal_id:)        one per request
       → Scenario::Baseline                              the family's real figures
-      → Scenario::Projection (per goal)                 month-by-month balances
+      → Scenario::Projection (per goal)                 saved, target, still saving?
+      → Scenario::Allocation                            how savings split between goals
+      → Scenario::Simulation                            every goal's balance by month
       → Scenario::Cashflow (per month)                  income and expense lines
   → views render charts from ScenariosHelper#projection_chart_data,
     Scenario::CashflowChart and Scenario::SankeyData
@@ -33,6 +35,9 @@ Settings::ScenariosController (show, update)
 - `scenarios`: `family_id`, `name` (nil means "name it from the changes"),
   `color` (one of `Scenario::COLORS`) and `levers`, a JSONB array with a
   check constraint that keeps it an array.
+- `allocation`, a JSONB object: `{ "mode" => "percent" | "amount", "shares" =>
+  { goal_id => number } }`, or `{}` for the default equal split.
+  `Scenario::Allocation` is its only reader and writer.
 - Each lever is a hash with an `id` (8 hex characters), a `kind` and that kind's
   fields from `Scenario::Lever::FIELDS`. `Scenario::Lever` is the only reader
   and writer of that shape. It drops unknown keys and coerces numeric fields,
@@ -66,17 +71,20 @@ Lever kinds: `extra`, `salary`, `earner`, `pause`, `expense`, `loan`,
   income line and no down payment line, since the down payment is the goal's
   own savings. In that goal's projection the full amount counts toward the
   goal in the start month, and the repayments are left out
-  (`Cashflow.new(..., goal:)`), because they begin after the purchase. Every
-  other goal, the cash-flow chart and the Sankey still see the repayments.
+  while that goal is open (`Cashflow.new(..., unbought_goal_ids:)`), because
+  they begin after the purchase. From then on they come out of the savings
+  the other goals share. The cash-flow chart and the Sankey always show them.
   The goal's target stays the full price.
 - A `purchase` buys a goal with a loan once it is affordable: it names the
   goal, a minimum down payment (`down_pct` of the target), the loan's rate,
   `rate_period` and term, and an optional earliest month (`start`).
-  `Scenario::Purchase` runs the goal's projection with the scenario's other
-  levers (never another purchase) and picks the first month from `start`
+  `Scenario::Purchase` takes the goal's simulated balance under the scenario's
+  other levers and picks the first month from `start`
   where the goal's savings cover the down payment and the repayment on
   `target − savings` fits the scenario's surplus the month after
-  (`Lever#payment_for`). Savings above the minimum borrow less; savings that
+  (`Lever#payment_for`); one-off income that month doesn't count. With several
+  purchases, `Analysis#plan_purchases` settles the earliest first and plans
+  the rest with its repayments included. Savings above the minimum borrow less; savings that
   cover the whole target buy without a loan. `Analysis#effective_levers`
   swaps the purchase for the goal-funding `loan` that plan describes (same
   id, starting in the purchase month), so every projection, cash flow and
@@ -105,23 +113,39 @@ category.
 
 ## The projection
 
-For each eligible goal (an active goal with a positive target),
-`Scenario::Projection` runs 180 months (`HORIZON_MONTHS`):
+`Scenario::Simulation` runs every eligible goal (an active goal with a positive
+target) together for 180 months (`HORIZON_MONTHS`):
 
 ```text
-balance(m) = balance(m-1) × (1 + r/12) + goal pace + (scenario surplus(m) − baseline surplus)
+pool(m)      = household savings in month m, with the scenario's levers applied
+balance(m+1) = balance(m) × (1 + r/12) + the goal's share of pool(m)
 ```
 
+- There is one pool, so the same money never counts toward two goals. The
+  baseline is the same simulation with no levers and an equal split. The
+  goal's own pace (`Goal#pace`) is not used: it can be unmeasurable, and
+  adding only the difference to it hid the savings already being made.
+- `percent` shares apply to everything saved and may total under 100; the rest
+  goes to no goal. `amount` shares come out of the recurring savings
+  (`Cashflow#regular_surplus`) and shrink together when there isn't enough;
+  one-off and yearly money (`Lever#irregular?`) is split in the same
+  proportions on top.
+- A reached goal's share, and money it has no room for, moves to the open
+  goals by their shares (equally if none of them has one). So does the share
+  of a goal that was deleted or completed. A paused goal gets nothing by
+  default.
+- A one-off `extra` or a `sell` can go to one goal (`into_goal_id`); what
+  doesn't fit is split.
+- A negative month comes out of the goals' savings by share. What they can't
+  cover is carried and paid back first. `shortfall_month` and
+  `overdrawn_month` drive the warning on the detail page and in the builder.
 - A goal-funding loan is added to the balance in its start month, before
   the reach check, so the goal is reached once savings plus the loan cover
   the target.
-- It starts at the goal's progress, and the target, progress and pace are converted to
-  the family currency with `goal.convert_money`.
+- It starts at the goal's progress; progress and target are converted to the
+  family currency with `goal.convert_money`.
 - `r` is the family's baseline return, or the rate of the last active
   `return` lever in the list.
-- Only the *difference* a scenario makes to the monthly surplus moves the
-  line, so the baseline line is the goal's own pace. A scenario with no
-  levers draws exactly on the baseline.
 - `reach` is the first month the balance meets the target, or nil within the
   horizon.
 - Nothing after a goal is reached matters. Chart lines stop at their reach
@@ -129,7 +153,7 @@ balance(m) = balance(m-1) × (1 + r/12) + goal pace + (scenario surplus(m) − b
   reach, and the cash-flow chart and reference month stay before the
   scenario's reach (`Analysis#months_until_reach`).
 
-`Scenario::Analysis` memoizes results per goal and lever set, and turns two
+`Scenario::Analysis` memoizes simulations per lever set and allocation, and turns two
 reach months into a `Delta` (`sooner`, `later`, `same`, `not_reached`,
 `newly_reachable`, `out_of_range`).
 
@@ -160,12 +184,13 @@ reach months into a `Delta` (`sooner`, `later`, `same`, `not_reached`,
   `DS::Menu`. Rename opens `rename.html.erb` in the modal frame and submits to
   `update` with `done`, which redirects back to the detail page.
 - **Merge** copies every lever from the selected scenarios into a new one with
-  fresh lever ids. The originals stay untouched.
+  fresh lever ids, and keeps the last split that was set. The originals stay
+  untouched.
 
 ## Tests
 
-- `test/models/scenario/lever_test.rb`, `projection_test.rb` and
-  `analysis_test.rb` cover the maths with a stubbed baseline.
+- `test/models/scenario/lever_test.rb`, `allocation_test.rb`,
+  `simulation_test.rb`, `projection_test.rb` and `analysis_test.rb` cover the maths with a stubbed baseline.
 - `test/controllers/scenarios_controller_test.rb` and
   `test/controllers/settings/scenarios_controller_test.rb` cover gating,
   tenancy and the builder's submit buttons.

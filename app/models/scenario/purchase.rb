@@ -2,7 +2,8 @@
 # month it looks at the goal's savings under the scenario's other changes:
 # the purchase is the first month, from the lever's earliest one, where the
 # savings cover the minimum down payment and the household's monthly savings
-# under the scenario can carry the repayment. The loan is the rest of the
+# under the scenario can carry the repayment (one-off income the month after
+# doesn't count, since the repayments go on). The loan is the rest of the
 # target, so savings above the down payment borrow less.
 #
 # All amounts are in the family currency.
@@ -11,12 +12,14 @@ class Scenario::Purchase
 
   attr_reader :projection, :lever, :others
 
-  # `others` are the scenario's levers without any purchase, so a purchase
-  # never depends on another one.
-  def initialize(projection, lever, others)
+  # `others` are the scenario's other levers, with any earlier purchase
+  # already turned into its loan. `savings_path` is the goal's balance per
+  # month under them.
+  def initialize(projection, lever, others, savings_path:)
     @projection = projection
     @lever = lever
     @others = others
+    @savings_path = savings_path
   end
 
   # nil when nothing within the horizon works.
@@ -54,10 +57,8 @@ class Scenario::Purchase
     end
 
     def find_plan
-      savings_path = projection.run(others).values
-
       (lever.start_offset(today: baseline.today)..Scenario::Projection::HORIZON_MONTHS).each do |month|
-        savings = savings_path[month].to_d
+        savings = @savings_path[month].to_d
         next if savings < minimum_down_payment
 
         loan = [ projection.target - savings, 0 ].max.round(2)
@@ -71,6 +72,7 @@ class Scenario::Purchase
     end
 
     def monthly_savings_after(month)
-      Scenario::Cashflow.new(baseline, others, month + 1).surplus
+      flows = Scenario::Cashflow.new(baseline, others, month + 1)
+      [ flows.surplus, flows.regular_surplus ].min
     end
 end

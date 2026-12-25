@@ -186,6 +186,25 @@ en:
         surplus:
           title: Override savings
           description: Set your monthly savings to a fixed amount
+    allocation:
+      title: Split between goals
+      savings: "%{amount} saved a month in %{month}"
+      mode: Split by
+      modes:
+        percent: Percentage of savings
+        amount: Amount per month (%{currency})
+      reached: Already reached
+      unassigned: "%{amount} a month isn't assigned to any goal."
+      too_much: These add up to %{total}, more than the %{savings} you save a month, so each goal gets proportionally less.
+      hint:
+        percent: Every change in this scenario is split this way. When a goal is reached, its share moves to the others.
+        amount: Anything you save above these amounts isn't counted toward a goal. One-off money is split in the same proportions. When a goal is reached, its amount moves to the others.
+      errors:
+        over_100: The shares add up to %{total}%. Lower one so they total 100% or less.
+        negative: A share can't be negative.
+    shortfall:
+      covered: From %{month} there are months when you spend more than you bring in. The difference comes out of your goals' savings.
+      overdrawn: In %{month} you spend more than you bring in and your goals' savings can't cover the difference. It is paid back before anything new is saved.
     lever_fields:
       remove: Remove %{name}
       missing:
@@ -204,6 +223,9 @@ en:
         label: To buy
         none: Nothing (cash for anything)
         hint: The loan counts toward %{goal} in full in the month you take it out, and your savings cover the rest. Repayments start after the purchase, so they don't slow this goal.
+      into_goal:
+        label: Goes to
+        split: All goals, by their share
       asset: Asset in Sure
       category: Category
       category_option: "%{name} · %{amount}/mo"

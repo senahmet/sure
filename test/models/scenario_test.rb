@@ -55,6 +55,22 @@ class ScenarioTest < ActiveSupport::TestCase
     assert merged.valid?
   end
 
+  test "merge keeps the last split between goals that was set" do
+    split = { "mode" => "amount", "shares" => { goals(:vacation_italy).id => 300 } }
+    first = @family.scenarios.new(levers: [], allocation: { "mode" => "percent", "shares" => { goals(:vacation_italy).id => 50 } })
+    second = @family.scenarios.new(levers: [], allocation: split)
+
+    assert_equal split, Scenario.merge([ first, second, scenarios(:freelance) ], family: @family).allocation
+    assert_empty Scenario.merge([ scenarios(:freelance), scenarios(:raise) ], family: @family).allocation
+  end
+
+  test "rejects a split over 100 percent" do
+    scenario = scenarios(:freelance)
+    scenario.allocation = { "mode" => "percent", "shares" => { "a" => 70, "b" => 50 } }
+
+    assert_not scenario.valid?
+  end
+
   test "next color skips colors already in use" do
     assert_equal "#FF692E", Scenario.next_color_for(@family)
   end

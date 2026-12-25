@@ -134,6 +134,63 @@ class ScenariosControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "the builder splits savings between goals by percentage or amount" do
+    home, trip = goals(:vacation_italy), goals(:emergency_fund)
+    [ home, trip ].each { |goal| goal.update!(target_amount: 9_000_000) }
+    patch scenario_url(@scenario), params: { scenario: { levers: { "lv1" => { amount: "500" } } }, add_lever: "surplus" }
+    override = @scenario.reload.lever_objects.last
+    patch scenario_url(@scenario), params: { scenario: { levers: { "lv1" => { amount: "0" }, override.id => { amount: "80000" } } } }
+    assert_empty @scenario.reload.allocation
+
+    patch scenario_url(@scenario), params: { scenario: { allocation: { mode: "percent", shares: { home.id => "75", trip.id => "25" } } } }
+    assert_equal({ "mode" => "percent", "shares" => { home.id => 75, trip.id => 25 } }, @scenario.reload.allocation.then { |split| split.merge("shares" => split["shares"].slice(home.id, trip.id)) })
+
+    patch scenario_url(@scenario), params: { scenario: { allocation: { mode: "amount", shares: { home.id => "75", trip.id => "25" } } } }
+    assert_equal [ 60_000, 20_000 ], @scenario.reload.allocation["shares"].values_at(home.id, trip.id)
+
+    get edit_scenario_url(@scenario)
+    assert_response :success
+    assert_no_match(/translation missing/i, response.body)
+    assert_select "input[name='scenario[allocation][shares][#{home.id}]'][value='60000']"
+    get scenario_url(@scenario)
+    assert_response :success
+    assert_no_match(/translation missing/i, response.body)
+    assert_includes response.body, "60,000"
+    assert_includes response.body, "20,000"
+
+    # A goal already reached leaves its part to the other.
+    home.update!(target_amount: 1)
+    get scenario_url(@scenario)
+    assert_includes response.body, "80,000"
+  end
+
+  test "a split over 100 percent is not saved" do
+    patch scenario_url(@scenario), params: { scenario: { allocation: { mode: "percent", shares: { goals(:vacation_italy).id => "80", goals(:emergency_fund).id => "50" } } } }
+
+    assert_response :unprocessable_entity
+    assert_includes response.body, "The shares add up to 130%"
+    assert_empty @scenario.reload.allocation
+  end
+
+  test "a one-off can be sent to one goal" do
+    @scenario.update!(levers: [ { "id" => "bonus", "kind" => "extra", "amount" => 900, "freq" => "once", "start" => 1.month.from_now.strftime("%Y-%m") } ])
+    goal_id = goals(:emergency_fund).id
+
+    patch scenario_url(@scenario), params: { scenario: { levers: { "bonus" => { into_goal_id: goal_id } } } }
+
+    assert_equal goal_id, @scenario.reload.lever_objects.sole.into_goal_id
+    get edit_scenario_url(@scenario)
+    assert_select "select[name='scenario[levers][bonus][into_goal_id]'] option[selected][value='#{goal_id}']"
+  end
+
+  test "warns when a change makes spending outrun income" do
+    @scenario.update!(levers: [ { "id" => "big", "kind" => "expense", "amount" => 9_000_000, "freq" => "once", "start" => 1.month.from_now.strftime("%Y-%m") } ])
+
+    get scenario_url(@scenario)
+    assert_response :success
+    assert_match(/savings can.{1,6}t cover the difference/, response.body)
+  end
+
   test "update re-renders the builder for an invalid lever" do
     patch scenario_url(@scenario), params: { scenario: { levers: { "lv1" => { amount: "-5" } } } }
 
